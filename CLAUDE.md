@@ -1,0 +1,89 @@
+# perso.iot.frisquet
+
+Passerelle remplaçant le satellite radio d'une chaudière Frisquet (Eco Radio System / Visio, 868 MHz) : la chaudière reçoit
+une ambiance et une consigne calculées depuis les **thermostats tado X** de chaque pièce.
+Réponses et commentaires **en français**, denses et techniques, sans sur-ingénierie.
+
+## Règles impératives
+
+- **Aucune émission sur 868 MHz** sans demande explicite de l'utilisateur. Phase actuelle = réception seule.
+  Côté app : `OFV_ECRITURE=0` par défaut ; côté OFV : satellite Z1 physique, sans Connect / sonde / satellite virtuel.
+- Avant toute émission : antenne 868 MHz branchée sur l'IPEX du Heltec (pas d'émission sans antenne).
+- Ne jamais committer d'identifiants : `ofv/secrets.h`, `app/.env`, `outils/matter/.matter-data/` sont ignorés par git.
+- Ne pas modifier la logique radio (OFV) sans raison explicite ; modifications minimales.
+- Un décodage non confirmé par une capture corrélée (note + trame) est présenté comme **hypothèse**.
+- Git flow : on travaille sur **`develop`**, fusion `develop → main` quand c'est validé.
+
+## Architecture (2026-11-29)
+
+**Raspberry Pi 5** (PoE, écran tactile 5", coffret réseau) + **Heltec V3** sous **OpenFrisquetVisio** relié en Wi-Fi/MQTT.
+Une seule **application web** (`app/`) : source des pièces (Matter tado X ou simulation) → logique « pièce virtuelle » +
+garde-fou → MQTT vers OFV ; interface servie en kiosk sur l'écran et accessible depuis le réseau.
+Détails : [docs/architecture.md](docs/architecture.md). Ancienne carte maison et sniffer : tag `archive/carte-passerelle`.
+
+| Dossier | Contenu |
+|---|---|
+| `app/` | application Node ≥ 22.18 + TypeScript (exécuté sans compilation) + Svelte 5 / Vite |
+| `app/serveur/` | `index.ts` (Fastify, API, WebSocket), `magasin.ts` (état), `piece-virtuelle.ts` (+ tests), `ofv.ts` (MQTT), `sources/` |
+| `app/commun/types.ts` | types partagés serveur ↔ interface |
+| `app/web/` | interface Svelte (écran d'accueil conçu à 720 × 1280 portrait, réduit par `zoom` ailleurs) |
+| `ofv/` | firmware du Heltec : correctif local + script de mise à jour de l'amont ([docs/ofv.md](docs/ofv.md)) |
+| `outils/matter/` | test de lecture des tado X (`lire_thermostat.mjs`), fabric « frisquet » déjà appairé |
+| `deploiement/pi/` | procédure d'installation, service systemd, mosquitto, kiosk |
+| `specifications/` | cahier des charges v1 validé (questions tranchées dans `99-questions-ouvertes.md`) |
+| `docs/` | architecture, matériel, protocole radio, Matter/tado, OFV, maquettes |
+
+## Commandes
+
+```bash
+# Application (depuis app/)
+npm install
+npm run dev        # serveur :8080 (rechargement auto) + Vite :5173 avec proxy → http://localhost:5173
+npm test           # tests node:test de la logique
+npm run check      # svelte-check (types TS + Svelte)
+npm run build && npm start   # interface compilée servie par le serveur → http://localhost:8080
+cp .env.example .env         # facultatif : MQTT, source Matter, consigne fixe…
+
+# Test Matter (depuis outils/matter/)
+node lire_thermostat.mjs lister | suivre
+
+# Firmware Heltec : voir docs/ofv.md
+ofv/maj_ofv.sh && cd ofv/OpenFrisquetVisio && pio run -e heltec_v3_usb -t upload
+```
+
+Aperçu dans le navigateur intégré : `.claude/launch.json` (`app-dev` sur 5173, `app` sur 8080).
+
+## État et suite
+
+- Référence : **cahier des charges v1 validé** dans [specifications/](specifications/00-sommaire.md) (identifiants REG-, MOD-,
+  GF-, IHM-, CFG-, DON-, EXP-…). Tout développement s'y rattache.
+- Fait (P0) : squelette de l'app en simulation (5 pièces, chaudière simulée), logique pièce virtuelle testée, écran d'accueil.
+- À faire **P1 (écoute seule)** :
+  - aligner la logique : consigne envoyée = consigne tado de la pièce pilote, repli 20 °C (REG-04), exclusion de pièces
+    (REG-02b), valeurs aberrantes (GF-03) ; modes Auto / Hors gel / Arrêt / Boost, Confort et Réduit retirés, reprise
+    après coupure (MOD-01 à 07) ;
+  - brancher `sources/matter.ts` (abonnement tado X, repris de `outils/matter/lire_thermostat.mjs`) ;
+  - activer MQTT sur OFV (broker local) en écoute seule, vérifier les sujets (OFV-01, OFV-02) ;
+  - Open-Meteo en lecture (EXT-01, EXT-02) ;
+  - persistance : réglages JSON, historique SQLite 1 min / 30 j puis horaire / 2 ans, journal (DON-01 à 06) ; stockage
+    microSD / NVMe avec migration (DON-08 à 10) ;
+  - interface : bandeaux et valeurs périmées, veille 5 min + pulsation sur alerte (IHM-03 à 06b), code pour les actions
+    réseau (IHM-07 à 09), pages Historique, Réglages (CFG-01 à 09 : réseau, appairage Matter, sauvegarde…), Diagnostic ;
+  - déploiement sur le Pi à réception (EXP-01 à 04), export / import (EXP-06).
+- À faire **P2 (émission, sur demande explicite)** : envoi ambiance / consigne / mode confort permanent (REG-07, OFV-03),
+  republication 5 min (OFV-05), correctif OFV de repli après 30 min sans message (GF-04, OFV-06), procédure de secours (EXP-07).
+- **P3** : sonde extérieure émulée (EXT-03), mesures chaudière (Connect), export CSV, publication MQTT pour la domotique.
+- Hypothèses radio ouvertes et historique des captures : [docs/protocole-frisquet.md](docs/protocole-frisquet.md).
+
+## Matériel et données de référence
+
+- Matériel (Pi 5 2 Go, HAT PoE M.2 (C), Touch Display 2, Heltec V3, alimentation) : [docs/materiel.md](docs/materiel.md).
+- tado X par Matter (clusters exposés, résolution 0,01 °C, pas de demande de chauffe par pièce) : [docs/matter-tado.md](docs/matter-tado.md).
+- Radio : 868,96 MHz, FSK 25 kbit/s, déviation 50 kHz, NetworkID `XX XX XX XX`, CRC-16 CCITT init `0x1D0F` xorout `0xFFFF`.
+
+## Conventions
+
+- Français pour commentaires, doc et messages.
+- Poste de l'utilisateur sous **macOS** : donner les raccourcis avec **⌘** (⌘S, ⌘Z…), pas Ctrl.
+- Guidage pas à pas : une étape par message, terminée par un **bouton « Fait »** ; vérifier le résultat avant l'étape suivante.
+- Modifications minimales, pas de framework inutile. Secrets hors du dépôt.

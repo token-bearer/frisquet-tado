@@ -1,0 +1,15 @@
+[Unit]
+Description=Passerelle Frisquet (application web)
+After=network-online.target mosquitto.service
+Wants=network-online.target
+
+[Service]
+User=pi
+WorkingDirectory=/home/pi/frisquet/app
+ExecStart=/usr/bin/node --env-file-if-exists=.env serveur/index.ts
+Restart=always
+RestartSec=5
+Environment=NODE_ENV=production
+
+[Install]
+WantedBy=multi-user.target

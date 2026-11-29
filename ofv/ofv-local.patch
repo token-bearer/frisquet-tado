@@ -1,0 +1,236 @@
+diff --git a/platformio.ini b/platformio.ini
+index f7e0046..811d245 100644
+--- a/platformio.ini
++++ b/platformio.ini
+@@ -74,3 +74,11 @@ extra_scripts =
+ 	pre:tools/version.py
+ 	; Génère les pages du portail, qui affichent cette version.
+ 	pre:tools/generate_web_assets.py
++
++; Local (perso.iot.frisquet) : premier flash et mises à jour par USB.
++[env:heltec_v3_usb]
++extends = env:heltec_wifi_lora_32_V3
++upload_protocol = esptool
++upload_port = /dev/cu.usbserial-0001
++upload_flags =
++monitor_port = /dev/cu.usbserial-0001
+diff --git a/src/App.cpp b/src/App.cpp
+index 7eeeef4..1673d3b 100644
+--- a/src/App.cpp
++++ b/src/App.cpp
+@@ -10,6 +10,7 @@ void App::begin() {
+ #if defined(BOARD_HELTEC)
+   Heltec.begin(false /*DisplayEnable disable*/, false /*LoRa Disable*/, true /*Serial Enable*/);
+ #endif
++  _ecran.begin();   // local perso.iot.frisquet
+ 
+   initConfig();
+   initNetwork();
+@@ -28,6 +29,7 @@ void App::loop() {
+   _portal->loop();
+   _mqtt.loop();
+   _frisquetManager.loop();
++  _ecran.loop(_frisquetManager, _networkManager.ipStr());   // local perso.iot.frisquet
+   delay(10);
+ }
+ 
+diff --git a/src/App.h b/src/App.h
+index b4d84bb..dbc09d0 100644
+--- a/src/App.h
++++ b/src/App.h
+@@ -12,6 +12,7 @@
+ 
+ #include "Frisquet/FrisquetRadio.h"
+ #include "FrisquetManager.h"
++#include "EcranLocal.h"   // local perso.iot.frisquet
+ 
+ class App {
+ public:
+@@ -29,6 +30,7 @@ private:
+   OTA _ota;
+ 
+   FrisquetManager _frisquetManager;
++  EcranLocal _ecran;   // local perso.iot.frisquet
+ 
+   // Portail
+   Portal* _portal = nullptr;
+diff --git a/src/Config.cpp b/src/Config.cpp
+index 06716b5..f60c167 100644
+--- a/src/Config.cpp
++++ b/src/Config.cpp
+@@ -1,6 +1,30 @@
+ #include "Config.h"
+ #include "Logs.h"
+ 
++// Valeurs par défaut locales (perso.iot.frisquet) : include/secrets.h, non versionné.
++// Elles ne s'appliquent que si la clé est absente de la NVS (premier démarrage / NVS effacée).
++#if __has_include("secrets.h")
++#include "secrets.h"
++#endif
++#ifndef OFV_WIFI_SSID
++#define OFV_WIFI_SSID ""
++#endif
++#ifndef OFV_WIFI_PASS
++#define OFV_WIFI_PASS ""
++#endif
++#ifndef OFV_HOSTNAME
++#define OFV_HOSTNAME "esp32-device"
++#endif
++#ifndef OFV_PORTAL_PASS
++#define OFV_PORTAL_PASS "admin"
++#endif
++#ifndef OFV_MQTT_HOST
++#define OFV_MQTT_HOST "192.168.1.10"
++#endif
++#ifndef OFV_USE_SATELLITE_Z1
++#define OFV_USE_SATELLITE_Z1 false
++#endif
++
+ // Helpers IP <-> String
+ static String ipToStr(const IPAddress& ip){
+   if (!ip) return "";
+@@ -22,17 +46,17 @@ void Config::load() {
+ 
+   // WIFI
+   _developerMode = _preferences.getBool("developerMode", false);
+-  _portalPassword = _preferences.getString("portalPass", "admin");
++  _portalPassword = _preferences.getString("portalPass", OFV_PORTAL_PASS);
+   if (_portalPassword.isEmpty()) _portalPassword = "admin";
+   _radioRxBandwidth = _preferences.getFloat("radioRxBw", RadioSettings::DEFAULT_RX_BANDWIDTH);
+   if (!RadioSettings::validRxBandwidth(_radioRxBandwidth)) {
+     _radioRxBandwidth = RadioSettings::DEFAULT_RX_BANDWIDTH;
+   }
+   _radioLnaBypass = _preferences.getBool("radioBypass", RadioSettings::DEFAULT_LNA_BYPASS);
+-  _wifiOpts.hostname      = _preferences.getString("wifiHostname", "esp32-device");
+-  _wifiOpts.ssid          = _preferences.getString("wifiSsid", "");
++  _wifiOpts.hostname      = _preferences.getString("wifiHostname", OFV_HOSTNAME);
++  _wifiOpts.ssid          = _preferences.getString("wifiSsid", OFV_WIFI_SSID);
+ 
+-  _wifiOpts.password      = _preferences.getString("wifiPass", "");
++  _wifiOpts.password      = _preferences.getString("wifiPass", OFV_WIFI_PASS);
+   _wifiOpts.useStaticIp   = _preferences.getBool("wifiStatic", false);
+   _wifiOpts.localIp       = strToIp(_preferences.getString("wifiIp", ""));
+   _wifiOpts.gateway       = strToIp(_preferences.getString("wifiGw", ""));
+@@ -47,7 +71,7 @@ void Config::load() {
+ 
+   // MQTT
+   _mqttOpts.clientId      = _preferences.getString("mqttClientId", "OpenFrisquetVisio");
+-  _mqttOpts.host          = _preferences.getString("mqttHost", "192.168.1.10");
++  _mqttOpts.host          = _preferences.getString("mqttHost", OFV_MQTT_HOST);
+   _mqttOpts.port          = _preferences.getUShort("mqttPort", 1883);
+   _mqttOpts.username      = _preferences.getString("mqttUser", "");
+   _mqttOpts.password      = _preferences.getString("mqttPass", "");
+@@ -69,7 +93,7 @@ void Config::load() {
+   _useConnectPassive = _preferences.getBool("useConnectPass", false);
+   _useSondeExterieure = _preferences.getBool("useSondeExt", false);
+   _useDS18B20 = _preferences.getBool("useDS18B20", false);
+-  _useSatelliteZ1 = _preferences.getBool("useSatelliteZ1", false);
++  _useSatelliteZ1 = _preferences.getBool("useSatelliteZ1", OFV_USE_SATELLITE_Z1);
+   _useSatelliteZ2 = _preferences.getBool("useSatelliteZ2", false);
+   _useSatelliteZ3 = _preferences.getBool("useSatelliteZ3", false);
+   _useSatelliteVirtualZ1 = _preferences.getBool("useSatVirtuelZ1", false);
+@@ -90,6 +114,14 @@ void Config::load() {
+     _preferences.end();
+     checkMigration = false;
+   }
++#ifdef OFV_NETWORK_ID
++  // Aucun NetworkID mémorisé ni migré : celui de l'installation (pas d'association nécessaire).
++  static const uint8_t vide[4] = {0, 0, 0, 0};
++  if(memcmp(_networkId.bytes, vide, 4) == 0) {
++    const uint8_t id[4] = OFV_NETWORK_ID;
++    _networkId = NetworkID(id[0], id[1], id[2], id[3]);
++  }
++#endif
+ }
+ 
+ void Config::save() {
+diff --git a/src/EcranLocal.cpp b/src/EcranLocal.cpp
+new file mode 100644
+index 0000000..e645699
+--- /dev/null
++++ b/src/EcranLocal.cpp
+@@ -0,0 +1,50 @@
++#include "EcranLocal.h"
++#include <Board.h>
++
++#if defined(BOARD_HELTEC)
++#include <Wire.h>
++#include <oled/SSD1306Wire.h>
++#include "FrisquetManager.h"
++
++// Heltec V3 : SDA 17, SCL 18, RST 21, alimentation par Vext (GPIO 36) à l'état bas.
++static SSD1306Wire ecran(0x3c, SDA_OLED, SCL_OLED, RST_OLED, GEOMETRY_128_64);
++
++static String temp(float v) { return isnan(v) ? String("--") : String(v, 1); }
++
++void EcranLocal::begin() {
++  pinMode(Vext, OUTPUT);
++  digitalWrite(Vext, LOW);
++  delay(50);
++  _ok = ecran.init();
++  if (!_ok) return;
++  ecran.setFont(ArialMT_Plain_10);
++  ecran.clear();
++  ecran.drawString(0, 0, "OpenFrisquetVisio");
++  ecran.display();
++}
++
++void EcranLocal::loop(FrisquetManager& fm, const String& ip) {
++  if (!_ok || millis() - _dernier < 5000) return;
++  _dernier = millis();
++
++  Zone& z = fm.zone1();
++  const Date& d = fm.satelliteZ1().getDate();   // date chaudière du dernier échange décodé
++  char l[40];
++
++  ecran.clear();
++  ecran.drawString(0, 0, ip.length() ? ip : String("Wi-Fi ..."));
++  snprintf(l, sizeof l, "Amb %s  Cons %s", temp(z.getTemperatureAmbiante()).c_str(),
++           temp(z.getTemperatureConsigne()).c_str());
++  ecran.drawString(0, 13, l);
++  ecran.drawString(0, 26, "Mode " + z.getNomMode());
++  ecran.drawString(0, 39, "Chaud. " + fm.chaudiere().getNomEtatChaudiere());
++  if (d.annee) snprintf(l, sizeof l, "Dern. echange %02u:%02u:%02u", d.heure, d.minute, d.seconde);
++  else snprintf(l, sizeof l, "Dern. echange --");
++  ecran.drawString(0, 52, l);
++  ecran.display();
++}
++
++#else
++void EcranLocal::begin() {}
++void EcranLocal::loop(FrisquetManager&, const String&) {}
++#endif
+diff --git a/src/EcranLocal.h b/src/EcranLocal.h
+new file mode 100644
+index 0000000..848beb8
+--- /dev/null
++++ b/src/EcranLocal.h
+@@ -0,0 +1,16 @@
++#pragma once
++// Écran OLED local (perso.iot.frisquet, ofv-local.patch) : page d'état rafraîchie toutes les 5 s.
++// Lecture seule des valeurs déjà décodées ; aucun accès radio.
++#include <Arduino.h>
++
++class FrisquetManager;
++
++class EcranLocal {
++public:
++  void begin();
++  void loop(FrisquetManager& fm, const String& ip);
++
++private:
++  bool _ok = false;
++  uint32_t _dernier = 0;
++};
+diff --git a/src/FrisquetManager.h b/src/FrisquetManager.h
+index f09982f..02c6101 100644
+--- a/src/FrisquetManager.h
++++ b/src/FrisquetManager.h
+@@ -28,6 +28,7 @@ public:
+   Chaudiere& chaudiere() { return _chaudiere; }
+   SondeExterieure& sondeExterieure() { return _sondeExterieure; }
+   Satellite& satelliteZ1() { return _satelliteZ1; }
++  Zone& zone1() { return _zone1; }   // local perso.iot.frisquet (écran)
+   Satellite& satelliteZ2() { return _satelliteZ2; }
+   Satellite& satelliteZ3() { return _satelliteZ3; }
+ 

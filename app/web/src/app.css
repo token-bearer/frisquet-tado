@@ -1,0 +1,22 @@
+/* Thème sombre unique (écran kiosk 720 × 1280 portrait, mêmes tokens que docs/maquettes/accueil.html). */
+:root {
+  --bg: #0d1217;
+  --surface: #151d25;
+  --surface-2: #1b2631;
+  --line: #263340;
+  --fg: #e7eef3;
+  --muted: #8796a3;
+  --heat: #ff8f45;
+  --heat-soft: rgba(255, 143, 69, 0.16);
+  --set: #6fcbd8;
+  --ok: #5dc28f;
+  --warn: #e7b54c;
+  --font-display: "Sora", "Inter Variable", system-ui, sans-serif;
+  --font-text: "Inter Variable", system-ui, -apple-system, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, Menlo, monospace;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--bg); color: var(--fg); font-family: var(--font-text); }
+body { -webkit-tap-highlight-color: transparent; user-select: none; }
+button { font: inherit; color: inherit; }

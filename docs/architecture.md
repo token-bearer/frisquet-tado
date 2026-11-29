@@ -1,0 +1,47 @@
+# Architecture (révision du 2026-11-29)
+
+Remplace la carte passerelle maison (ESP32-S3 + SX1262 + RP2350, archivée sous le tag `archive/carte-passerelle`).
+
+```
+ tado X (×5, Thread)                 Raspberry Pi 5 (PoE, coffret réseau)                       Heltec V3
+ ─────────────────── Matter ──►  ┌──────────────────────────────────────────┐   MQTT (Wi-Fi)  ┌─────────────────┐  868 MHz
+ Apple TV = Border Router        │ app/ : un seul processus Node            │ ◄─────────────► │ OpenFrisquetVisio│ ◄──────► chaudière
+                                 │  • source pièces (Matter / simulation)   │  frisquet/#     │ (satellite Z1)   │
+                                 │  • logique « pièce virtuelle » + garde-fou│                 └─────────────────┘
+                                 │  • liaison OFV (MQTT)                    │
+                                 │  • API REST + WebSocket + interface web  │──► Chromium kiosk (Touch Display 2)
+                                 └──────────────────────────────────────────┘──► navigateurs du réseau (:8080)
+                                   mosquitto (broker local)
+```
+
+## Rôles
+
+- **tado X** : seule source des températures et consignes de pièce (cluster `thermostat`, abonnement Matter). Les têtes
+  thermostatiques ne sont pas une source. Détails : [matter-tado.md](matter-tado.md).
+- **Pièce virtuelle** (`app/serveur/piece-virtuelle.ts`) : consigne fixe (`CONSIGNE_FIXE`, 20 °C), ambiance synthétique =
+  consigne − déficit de la pièce la plus froide par rapport à sa propre consigne tado, déficit borné [−3 ; +5], arrondi au 0,1.
+  Pièce muette depuis `GARDE_FOU_MIN` (30 min) : ignorée ; plus aucune pièce : **garde-fou**, ambiance = consigne.
+- **OpenFrisquetVisio** sur le Heltec : parle à la chaudière ; l'app lit son état et, plus tard, lui envoie l'ambiance par
+  `frisquet/z1/temperatureAmbiante/set` (satellite virtuel = **émission**, désactivée par défaut : `OFV_ECRITURE=0`).
+  Sujets : [ofv.md](ofv.md).
+- **Interface** : une seule application web, servie par le même processus ; kiosk sur l'écran 5" (720 × 1280 portrait),
+  accessible depuis le réseau. Maquette de référence : [maquettes/accueil.html](maquettes/accueil.html).
+- **Secours** : le satellite d'origine garde son identifiant ; si la passerelle tombe, on remet ses piles.
+
+## Pistes
+
+- **Sonde extérieure par Open-Meteo** : l'app interroge
+  `api.open-meteo.com/v1/forecast?latitude=…&longitude=…&current=temperature_2m` toutes les 15 min (coordonnées arrondies à
+  2 décimales), borne la valeur et la publie sur `frisquet/sondeExterieure/temperatureExterieure/set`. OFV la renvoie à la
+  chaudière toutes les 10 min (bloc `A029`, aujourd'hui `050A` = pas de sonde). Garde-fou : pas de réponse > 1 h → valeur
+  prudente (5 °C) signalée à l'écran. ⚠️ Sonde émulée = association sur la chaudière + **émission 868 MHz** : sur demande
+  explicite seulement. La chaudière passe alors en **loi d'eau** (courbe à régler).
+- **Mesures chaudière / consommation gaz** (pas d'entrée Gazpar) : via l'émulation Frisquet Connect d'OFV (ECS, corps de
+  chauffe, fumées, pression, gaz). ⚠️ Émission + association « Partenaire > Ajouter > Connect » : sur demande explicite.
+- Historique (courbes 24 h de la maquette) : à stocker sur le Pi (SQLite), pas encore fait.
+
+## Développer sans le Pi
+
+Tout tourne sur le Mac : `SOURCE_PIECES=simulation` (5 pièces simulées, valeurs du 18/11), chaudière simulée sans
+`MQTT_URL`. Avec un broker (`brew install mosquitto`) et OFV configuré dessus (`OFV_MQTT_HOST`), l'état réel de la
+chaudière remonte en écoute seule. matter.js tourne aussi sur le Mac (Thread joignable via l'Apple TV, vérifié le 18/11).

@@ -1,0 +1,51 @@
+# OpenFrisquetVisio sur Heltec V3 (pont radio)
+
+Firmware amont [FreedomNX/OpenFrisquetVisio](https://github.com/FreedomNX/OpenFrisquetVisio), PlatformIO.
+
+```bash
+brew install platformio                        # une fois
+cp ofv/secrets.example.h ofv/secrets.h         # une fois, puis renseigner (Wi-Fi, mot de passe portail…)
+ofv/maj_ofv.sh                                 # clone / pull + réapplique ofv/ofv-local.patch + copie secrets.h
+cd ofv/OpenFrisquetVisio && pio run -e heltec_v3_usb -t upload    # USB /dev/cu.usbserial-0001 (~8 min la 1re fois)
+pio device monitor -e heltec_v3_usb            # journal série
+```
+
+- `ofv/OpenFrisquetVisio/` = clone amont, **ignoré par git** ; on ne versionne que `ofv/ofv-local.patch`, `ofv/maj_ofv.sh`,
+  `ofv/secrets.example.h`.
+- Correctif local (`ofv-local.patch`) : `src/Config.cpp` lit ses **valeurs par défaut** dans `include/secrets.h` (`OFV_WIFI_SSID`,
+  `OFV_WIFI_PASS`, `OFV_HOSTNAME`, `OFV_PORTAL_PASS`, `OFV_MQTT_HOST`, `OFV_NETWORK_ID`, `OFV_USE_SATELLITE_Z1`) ; `platformio.ini`
+  gagne l'environnement `heltec_v3_usb` (téléversement USB ; l'amont téléverse en OTA vers 192.168.1.184) ;
+  **écran OLED** (l'amont le désactive) : `src/EcranLocal.{h,cpp}` (page d'état toutes les 5 s : IP, ambiance/consigne Z1, mode,
+  état chaudière, heure chaudière du dernier échange décodé ; lecture seule), branché dans `App.h`/`App.cpp`, accès
+  `FrisquetManager::zone1()` ajouté. Lignes locales marquées `// local perso.iot.frisquet`.
+- Ces défauts ne s'appliquent que si la clé est **absente de la NVS** : une valeur saisie dans le portail l'emporte ; pour revenir au
+  `.h`, effacer la flash (`pio run -e heltec_v3_usb -t erase`) puis reflasher.
+- **Mise à jour** : `ofv/maj_ofv.sh`. Si `git apply` échoue (amont modifié), corriger à la main dans le clone puis régénérer
+  le correctif avec la commande en tête de `ofv/maj_ofv.sh` (`add -N` des fichiers nouveaux puis `diff` des 7 fichiers).
+- **Écoute seule vérifiée dans le code (commit `9bb6063`)** : satellite Z1 **physique**, sans Connect, sans sonde, sans satellite
+  virtuel, écrasement OFF, MQTT désactivé (`OFV_MQTT_HOST ""`) → aucune émission. Émettent : écrasement ON, Connect actif, sonde,
+  satellite virtuel, boutons d'association, outils portail « Envoi trame radio » / « Lecture » / « Scan mémoire ».
+  **À revérifier après chaque mise à jour amont** avant de flasher.
+- Portail : `http://frisquet-ofv.local/` (mot de passe `OFV_PORTAL_PASS`), journaux radio dans « Logs ».
+- Mesures chaudière (ECS, corps de chauffe, fumées, pression, puissances, consommation gaz, temp. extérieure) : **uniquement via le
+  module Connect** (`Connect.cpp`, lectures `0x79E0`/`0x79F2`/`0x7A18`…), actif (émet, association « Partenaire > Ajouter > Connect »
+  sur la chaudière, id `0x7E`) ou passif (écoute d'une vraie box Connect — absente ici). Le satellite n'échange que le bloc `A029` ;
+  le satellite virtuel lit en plus le corps de chauffe (`0xA05E`, émission). Temp. extérieure : aussi via la sonde (émulée = émission).
+
+## Interface MQTT utilisée par l'application
+
+Base `frisquet/` (réglable dans le portail). Relevé dans le code amont (`src/Frisquet/*.cpp`), à confirmer sur le broker :
+
+| Sujet | Sens | Contenu |
+|---|---|---|
+| `frisquet/z1/temperatureAmbiante` | OFV → app | ambiance zone 1 |
+| `frisquet/z1/temperatureConsigne` | OFV → app | consigne zone 1 |
+| `frisquet/z1/mode` | OFV → app | mode zone 1 |
+| `frisquet/chaudiere/modeFonctionnement`, `…/temperatureECS`, `…/temperatureCDC`, `…/temperatureFumees` | OFV → app | état chaudière (ECS, CDC, fumées : module Connect seulement) |
+| `frisquet/sondeExterieure/temperatureExterieure` | OFV → app | température extérieure |
+| `frisquet/z1/temperatureAmbiante/set` | app → OFV | ambiance « pièce virtuelle » (**satellite virtuel seulement → émission 868 MHz**) |
+| `frisquet/z1/temperatureConsigne/set`, `frisquet/z1/mode/set` | app → OFV | consigne, mode (idem) |
+| `frisquet/sondeExterieure/temperatureExterieure/set` | app → OFV | température Open-Meteo (sonde émulée → émission) |
+
+Les sujets `…/set` ne servent qu'une fois OFV en satellite virtuel / sonde émulée, c'est-à-dire **avec émission** :
+à activer seulement sur demande explicite, antenne 868 MHz branchée.

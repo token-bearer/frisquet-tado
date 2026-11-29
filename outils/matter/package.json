@@ -1,0 +1,14 @@
+{
+  "name": "frisquet-matter-test",
+  "private": true,
+  "type": "module",
+  "description": "Test de lecture des thermostats tado X via Matter (contrôleur matter.js)",
+  "scripts": {
+    "thermostat": "node lire_thermostat.mjs"
+  },
+  "dependencies": {
+    "@matter/main": "^0.18.0",
+    "@matter/nodejs": "^0.18.0",
+    "@project-chip/matter.js": "^0.18.0"
+  }
+}
