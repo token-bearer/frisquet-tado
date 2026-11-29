@@ -215,6 +215,10 @@ h3 + .ligne { border-top: 0; }
 .toast.vu { opacity: 1; transform: translate(-50%, 0); }
 .toast i { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: var(--ok); margin-right: 10px; vertical-align: middle; }
 .toast.warn i { background: var(--warn); }
+.seul body { padding: 0; overflow: hidden; }
+.seul .notes { display: none; }
+.seul .page { display: block; max-width: none; }
+.seul .cadre { border-radius: 0; box-shadow: none; }
 </style>
 
 <div class="page">
@@ -292,9 +296,12 @@ h3 + .ligne { border-top: 0; }
 
   // ---- mise à l'échelle et horloge (comme les autres maquettes)
   const cadre = $("cadre"), ecran = $("ecran");
+  // ?seul : écran seul à l'échelle 1 (captures du README)
+  const SEUL = new URLSearchParams(location.search).has("seul");
+  if (SEUL) document.documentElement.classList.add("seul");
   function ajuster() {
     const dispo = Math.min(document.body.clientWidth - 24, 720);
-    const k = Math.max(Math.min(dispo / 720, (window.innerHeight - 60) / 1280, 1), 0.3);
+    const k = SEUL ? 1 : Math.max(Math.min(dispo / 720, (window.innerHeight - 60) / 1280, 1), 0.3);
     ecran.style.transform = `scale(${k})`; cadre.style.width = 720 * k + "px"; cadre.style.height = 1280 * k + "px";
   }
   window.addEventListener("resize", ajuster); ajuster();

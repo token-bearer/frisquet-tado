@@ -118,6 +118,10 @@ body {
 .onglets a { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 10px 0 14px; color: var(--muted); text-decoration: none; font-size: 15px; min-height: 64px; box-sizing: border-box; }
 .onglets a svg { width: 26px; height: 26px; }
 .onglets a[aria-current="page"] { color: var(--fg); box-shadow: inset 0 3px 0 var(--set); }
+.seul body { padding: 0; overflow: hidden; }
+.seul .notes { display: none; }
+.seul .page { display: block; max-width: none; }
+.seul .cadre { border-radius: 0; box-shadow: none; }
 </style>
 
 <div class="page">
@@ -217,9 +221,12 @@ body {
 
   // ---- mise à l'échelle et horloge
   const cadre = document.getElementById("cadre"), ecran = document.getElementById("ecran");
+  // ?seul : écran seul à l'échelle 1 (captures du README)
+  const SEUL = new URLSearchParams(location.search).has("seul");
+  if (SEUL) document.documentElement.classList.add("seul");
   function ajuster() {
     const dispo = Math.min(document.body.clientWidth - 24, 720);
-    const k = Math.max(Math.min(dispo / 720, (window.innerHeight - 60) / 1280, 1), 0.3);
+    const k = SEUL ? 1 : Math.max(Math.min(dispo / 720, (window.innerHeight - 60) / 1280, 1), 0.3);
     ecran.style.transform = `scale(${k})`; cadre.style.width = 720 * k + "px"; cadre.style.height = 1280 * k + "px";
   }
   window.addEventListener("resize", ajuster); ajuster();

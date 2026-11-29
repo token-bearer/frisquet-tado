@@ -134,6 +134,10 @@ button { font: inherit; color: inherit; }
 .evt.alerte .txt b { color: var(--alert); } .evt.warn .txt b { color: var(--warn); } .evt.retour .txt b { color: var(--ok); }
 .vide { text-align: center; color: var(--muted); font-size: 16px; padding: 30px 0; }
 .fin { text-align: center; color: var(--dim); font-size: 13px; }
+.seul body { padding: 0; overflow: hidden; }
+.seul .notes { display: none; }
+.seul .page { display: block; max-width: none; }
+.seul .cadre { border-radius: 0; box-shadow: none; }
 </style>
 
 <div class="page">
@@ -196,9 +200,12 @@ button { font: inherit; color: inherit; }
   const fr = (v, d = 1) => v.toFixed(d).replace(".", ",").replace("-", "−");
   const $ = id => document.getElementById(id);
   const cadre = $("cadre"), ecran = $("ecran");
+  // ?seul : écran seul à l'échelle 1 (captures du README)
+  const SEUL = new URLSearchParams(location.search).has("seul");
+  if (SEUL) document.documentElement.classList.add("seul");
   function ajuster() {
     const dispo = Math.min(document.body.clientWidth - 24, 720);
-    const k = Math.max(Math.min(dispo / 720, (window.innerHeight - 60) / 1280, 1), 0.3);
+    const k = SEUL ? 1 : Math.max(Math.min(dispo / 720, (window.innerHeight - 60) / 1280, 1), 0.3);
     ecran.style.transform = `scale(${k})`; cadre.style.width = 720 * k + "px"; cadre.style.height = 1280 * k + "px";
   }
   window.addEventListener("resize", ajuster); ajuster();

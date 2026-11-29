@@ -175,6 +175,10 @@ body {
 .onglets a[aria-current="page"] { color: var(--fg); box-shadow: inset 0 3px 0 var(--set); }
 @media (prefers-reduced-motion: no-preference) { .flamme path { transform-origin: 50% 90%; animation: vacille 2.4s ease-in-out infinite; } }
 @keyframes vacille { 50% { transform: scaleY(.9) scaleX(1.04); } }
+.seul body { padding: 0; overflow: hidden; }
+.seul .notes { display: none; }
+.seul .page { display: block; max-width: none; }
+.seul .cadre { border-radius: 0; box-shadow: none; }
 </style>
 
 <div class="page">
@@ -294,12 +298,15 @@ body {
       prev.map(([q, p, v]) => `<div class="prev">${q}${P[p]}<span class="v num">${v}</span></div>`).join("");
   }
 
+  // ---- ?seul : écran seul à l'échelle 1 (fond des autres maquettes, ex. etats.html), ?scenario=… : scénario de départ
+  const params = new URLSearchParams(location.search), seul = params.has("seul");
+  if (seul) document.documentElement.classList.add("seul");
   // ---- mise à l'échelle de l'écran 720 × 1280
   const cadre = document.getElementById("cadre"), ecran = document.getElementById("ecran");
   function ajuster() {
     const dispo = Math.min(document.body.clientWidth - 24, 720);
     const s = Math.min(dispo / 720, (window.innerHeight - 60) / 1280, 1);
-    const k = Math.max(s, 0.3);
+    const k = seul ? 1 : Math.max(s, 0.3);
     ecran.style.transform = `scale(${k})`;
     cadre.style.width = 720 * k + "px";
     cadre.style.height = 1280 * k + "px";
@@ -531,6 +538,7 @@ body {
     document.getElementById("decalTxt").textContent = (decal > 0 ? "+" : decal < 0 ? "−" : "") + fr(Math.abs(decal)) + " °C";
     maj();
   });
+  if (params.get("scenario")) { scenario = params.get("scenario"); const r = document.querySelector(`#scenarios input[value="${scenario}"]`); if (r) r.checked = true; }
   meteo();
   maj();
 })();
