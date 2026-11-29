@@ -1,4 +1,5 @@
-// Configuration par variables d'environnement (fichier .env facultatif, voir .env.example).
+// Configuration d'infrastructure par variables d'environnement (fichier .env facultatif, voir .env.example).
+// Les réglages de régulation sont dans donnees/reglages.json, modifiables dans l'interface (DON-04).
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -15,6 +16,6 @@ export const config = {
   mqttUrl: env.MQTT_URL || "",
   ofvBase: env.OFV_BASE || "frisquet",
   ofvEcriture: env.OFV_ECRITURE === "1",
-  consigneFixe: nombre(env.CONSIGNE_FIXE, 20),
-  gardeFouMs: nombre(env.GARDE_FOU_MIN, 30) * 60_000,
+  // Données : réglages JSON (et, au lot 2, base SQLite et journal). Sur le Pi : microSD ou SSD (DON-08).
+  donnees: path.resolve(RACINE, env.DOSSIER_DONNEES || "donnees"),
 };

@@ -1,16 +1,18 @@
 <script lang="ts">
-  import type { Piece } from "../../../commun/types.ts";
+  import type { PieceAffichee } from "../../../commun/types.ts";
+  import { exclurePiece } from "./connexion.svelte.ts";
   import { fr } from "./format.ts";
-  let { piece, pilote, muette }: { piece: Piece; pilote: boolean; muette: boolean } = $props();
+  let { piece, cible }: { piece: PieceAffichee; cible: boolean } = $props();
 
   let ecart = $derived(piece.consigne !== null && piece.temperature !== null ? piece.consigne - piece.temperature : 0);
   let largeur = $derived(Math.min(Math.abs(ecart) / 2, 1) * 50);
 </script>
 
-<div class="piece" class:muette>
+<div class="piece" class:muette={piece.muette || piece.exclue}>
   <div>
-    <div class="nom">{piece.nom}{#if pilote}<span class="tag">pilote</span>{/if}</div>
-    <div class="sous">consigne {fr(piece.consigne)} °C · {fr(piece.humidite, 0)} %{#if muette} · muet{/if}</div>
+    <div class="nom">{piece.nom}{#if cible}<span class="tag">cible</span>{/if}{#if piece.exclue}<span class="tag exclue">exclue</span>{/if}
+      <button type="button" class="exclure" onclick={() => exclurePiece(piece.id, !piece.exclue)}>{piece.exclue ? "inclure" : "exclure"}</button></div>
+    <div class="sous">consigne {fr(piece.consigne)} °C · {fr(piece.humidite, 0)} %{#if piece.muette} · muette{/if}</div>
   </div>
   <div class="t">{fr(piece.temperature)}°</div>
   <div class="ecart">
@@ -32,6 +34,8 @@
   .nom { font-size: 22px; font-weight: 500; display: flex; align-items: center; gap: 10px; }
   .tag { font-size: 13px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--heat); border: 1px solid var(--heat);
     border-radius: 999px; padding: 2px 8px; }
+  .tag.exclue { color: var(--muted); border-color: var(--muted); }
+  .exclure { margin-left: auto; font-size: 13px; color: var(--muted); background: none; border: 1px solid var(--line); border-radius: 999px; padding: 2px 10px; cursor: pointer; }
   .sous { font-size: 15px; color: var(--muted); margin-top: 3px; }
   .t { font-family: var(--font-display); font-size: 38px; font-weight: 300; text-align: right; font-variant-numeric: tabular-nums; }
   .ecart { display: flex; flex-direction: column; gap: 6px; }

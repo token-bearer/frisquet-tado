@@ -42,7 +42,7 @@ npm run dev        # serveur :8080 (rechargement auto) + Vite :5173 avec proxy �
 npm test           # tests node:test de la logique
 npm run check      # svelte-check (types TS + Svelte)
 npm run build && npm start   # interface compilée servie par le serveur → http://localhost:8080
-cp .env.example .env         # facultatif : MQTT, source Matter, consigne fixe…
+cp .env.example .env         # facultatif : MQTT, source Matter, dossier des données…
 
 # Test Matter (depuis outils/matter/)
 node lire_thermostat.mjs lister | suivre
@@ -58,18 +58,19 @@ Aperçu dans le navigateur intégré : `.claude/launch.json` (`app-dev` sur 5173
 - Référence : **cahier des charges v1 validé** dans [specifications/](specifications/00-sommaire.md) (identifiants REG-, MOD-,
   GF-, IHM-, CFG-, DON-, EXP-…). Tout développement s'y rattache.
 - Fait (P0) : squelette de l'app en simulation (5 pièces, chaudière simulée), logique pièce virtuelle testée, écran d'accueil.
-- À faire **P1 (écoute seule)** :
-  - aligner la logique : consigne envoyée = consigne tado de la pièce pilote, repli 20 °C (REG-04), exclusion de pièces
-    (REG-02b), valeurs aberrantes (GF-03) ; modes Auto / Hors gel / Arrêt / Boost, Confort et Réduit retirés, reprise
-    après coupure (MOD-01 à 07) ;
-  - brancher `sources/matter.ts` (abonnement tado X, repris de `outils/matter/lire_thermostat.mjs`) ;
-  - activer MQTT sur OFV (broker local) en écoute seule, vérifier les sujets (OFV-01, OFV-02) ;
-  - Open-Meteo en lecture (EXT-01, EXT-02) ;
-  - persistance : réglages JSON, historique SQLite 1 min / 30 j puis horaire / 2 ans, journal (DON-01 à 06) ; stockage
-    microSD / NVMe avec migration (DON-08 à 10) ;
-  - interface : bandeaux et valeurs périmées, veille 5 min + pulsation sur alerte (IHM-03 à 06b), code pour les actions
-    réseau (IHM-07 à 09), pages Historique, Réglages (CFG-01 à 09 : réseau, appairage Matter, sauvegarde…), Diagnostic ;
-  - déploiement sur le Pi à réception (EXP-01 à 04), export / import (EXP-06).
+- Fait : cahier des charges et les 5 maquettes validés (`specifications/maquettes/`, captures dans le README).
+- **P1 (écoute seule)**, en 6 lots commités un par un :
+  - ✅ lot 1, logique : pièce cible et sa consigne tado, repli 20 °C (REG-02 à 05), exclusion (REG-02b), valeurs
+    aberrantes (GF-03), modes Auto / Hors gel / Arrêt / Boost et reprise après coupure (MOD-01 à 07), réglages JSON
+    (DON-04) ; API `/api/mode`, `/api/boost`, `/api/reglages`, `/api/pieces/:id/exclusion` ; interface provisoire ;
+  - lot 2, persistance : historique SQLite (`node:sqlite`) 1 min / 30 j puis horaire / 2 ans, journal (événement
+    `journal` du magasin, pour l'instant en console), API de lecture (DON-01 à 03, DON-06) ;
+  - lot 3, sources réelles : `sources/matter.ts` (abonnement tado X, repris de `outils/matter/lire_thermostat.mjs`),
+    Open-Meteo (EXT-01, EXT-02), MQTT d'OFV en écoute seule avec vérification des sujets (OFV-01, OFV-02) ;
+  - lot 4, interface d'après les maquettes : Accueil, Historique, Diagnostic, Réglages, états transverses (PG-01 à 05) ;
+  - lot 5, sécurité réseau : code haché, cookie 90 jours, attente après 5 codes faux (IHM-07 à 09) ;
+  - lot 6, Pi : installation et kiosk (EXP-01 à 04), export / import (EXP-06), stockage microSD / NVMe et migration
+    (DON-08 à 10), capteur de présence (CFG-02b).
 - À faire **P2 (émission, sur demande explicite)** : envoi ambiance / consigne / mode confort permanent (REG-07, OFV-03),
   republication 5 min (OFV-05), correctif OFV de repli après 30 min sans message (GF-04, OFV-06), procédure de secours (EXP-07), Frisquet Connect émulé (CON-01 à 03).
 - **P3** : sonde extérieure émulée (EXT-03), export CSV, publication MQTT pour la domotique.

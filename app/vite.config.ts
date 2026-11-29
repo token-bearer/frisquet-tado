@@ -2,7 +2,8 @@ import { defineConfig } from "vite";
 import { svelte } from "@sveltejs/vite-plugin-svelte";
 
 // Front servi par Vite en dev (proxy vers le serveur Node), compilé dans web/dist pour la production.
-const SERVEUR = `http://localhost:${process.env.PORT ?? 8080}`;
+// En dev, le serveur écoute sur PORT_SERVEUR (8080 par défaut) : PORT peut être imposé à Vite par l'aperçu.
+const SERVEUR = `http://localhost:${process.env.PORT_SERVEUR ?? 8080}`;
 
 export default defineConfig({
   root: "web",

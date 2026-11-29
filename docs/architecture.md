@@ -18,9 +18,11 @@ Remplace la carte passerelle maison (ESP32-S3 + SX1262 + RP2350, archivée sous 
 
 - **tado X** : seule source des températures et consignes de pièce (cluster `thermostat`, abonnement Matter). Les têtes
   thermostatiques ne sont pas une source. Détails : [matter-tado.md](matter-tado.md).
-- **Pièce virtuelle** (`app/serveur/piece-virtuelle.ts`) : consigne fixe (`CONSIGNE_FIXE`, 20 °C), ambiance synthétique =
-  consigne − déficit de la pièce la plus froide par rapport à sa propre consigne tado, déficit borné [−3 ; +5], arrondi au 0,1.
-  Pièce muette depuis `GARDE_FOU_MIN` (30 min) : ignorée ; plus aucune pièce : **garde-fou**, ambiance = consigne.
+- **Pièce virtuelle** (`app/serveur/piece-virtuelle.ts`) : pièce cible = la plus en retard sur sa consigne tado parmi les
+  pièces non exclues ; consigne envoyée = consigne tado de la cible, ambiance = consigne − retard borné [−3 ; +5], arrondi
+  au 0,1. Pièce muette (30 min) ignorée, valeur aberrante rejetée ; plus aucune pièce : **garde-fou**, consigne de repli
+  (20 °C) et ambiance = consigne. Modes Auto / Hors gel / Arrêt / Boost. Réglages et mode dans `app/donnees/reglages.json`
+  (cahier 2.1 à 2.3, DON-04).
 - **OpenFrisquetVisio** sur le Heltec : parle à la chaudière ; l'app lit son état et, plus tard, lui envoie l'ambiance par
   `frisquet/z1/temperatureAmbiante/set` (satellite virtuel = **émission**, désactivée par défaut : `OFV_ECRITURE=0`).
   Sujets : [ofv.md](ofv.md).

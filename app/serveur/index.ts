@@ -4,14 +4,27 @@ import path from "node:path";
 import Fastify from "fastify";
 import fastifyStatic from "@fastify/static";
 import fastifyWebsocket from "@fastify/websocket";
-import type { Mode } from "../commun/types.ts";
+import { MODES, type Mode } from "../commun/types.ts";
 import { config } from "./config.ts";
-import { Magasin } from "./magasin.ts";
+import { Magasin, type Evenement } from "./magasin.ts";
+import { charger, enregistrer } from "./reglages.ts";
 import { demarrerOfv } from "./ofv.ts";
 import { demarrerSimulationPieces, simulerChaudiere } from "./sources/simulation.ts";
 import { demarrerMatter } from "./sources/matter.ts";
 
-const magasin = new Magasin({ mqtt: false, pieces: config.sourcePieces, ecritureOfv: config.ofvEcriture });
+const FICHIER_REGLAGES = path.join(config.donnees, "reglages.json");
+const persiste = charger(FICHIER_REGLAGES);
+const magasin = new Magasin({
+  liens: { mqtt: false, pieces: config.sourcePieces, ecritureOfv: config.ofvEcriture },
+  persiste,
+  enregistrer: (p) => enregistrer(FICHIER_REGLAGES, p),
+});
+
+// Journal : console pour l'instant, base SQLite au lot 2 (DON-03).
+magasin.on("journal", (e: Evenement) =>
+  console.log(`[journal] ${e.gravite.padEnd(6)} ${e.titre}${e.detail ? ` — ${e.detail}` : ""}${e.origine ? ` (${e.origine})` : ""}`));
+if (persiste.anomalie) magasin.noter({ categorie: "systeme", gravite: "warn", titre: "Réglages", detail: persiste.anomalie });
+magasin.noter({ categorie: "systeme", gravite: "info", titre: "Démarrage de la passerelle", detail: `mode repris : ${persiste.mode} (MOD-07)` });
 
 if (config.sourcePieces === "matter") await demarrerMatter(magasin, config.matterStockage);
 else demarrerSimulationPieces(magasin);
@@ -19,21 +32,36 @@ else demarrerSimulationPieces(magasin);
 if (config.mqttUrl) demarrerOfv(magasin, config.mqttUrl, config.ofvBase, config.ofvEcriture);
 else simulerChaudiere(magasin);
 
-setInterval(() => magasin.recalculer(), 60_000);   // garde-fou et fin de boost même sans nouvelle mesure
+setInterval(() => magasin.recalculer(), 15_000);   // pièces muettes, garde-fou et fin de boost même sans nouvelle mesure
 
 const app = Fastify({ logger: { level: "warn" } });
 await app.register(fastifyWebsocket);
 
+// Origine des actions pour le journal : l'écran du coffret (localhost) ou l'adresse réseau (IHM-07, code au lot 5).
+const origine = (ip: string) => (ip === "127.0.0.1" || ip === "::1" || ip === "::ffff:127.0.0.1" ? "écran du coffret" : `réseau · ${ip}`);
+
 app.get("/api/etat", async () => magasin.instantane());
 
-const MODES: Mode[] = ["auto", "confort", "reduit", "horsgel"];
 app.post<{ Body: { mode: Mode } }>("/api/mode", async (req, rep) => {
   if (!MODES.includes(req.body?.mode)) return rep.code(400).send({ erreur: `mode attendu : ${MODES.join(", ")}` });
-  magasin.choisirMode(req.body.mode);
+  magasin.choisirMode(req.body.mode, origine(req.ip));
   return magasin.instantane();
 });
-app.post<{ Body: { actif: boolean } }>("/api/boost", async (req) => {
-  magasin.boost(Boolean(req.body?.actif));
+app.delete("/api/boost", async (req) => {
+  magasin.arreterBoost(origine(req.ip));
+  return magasin.instantane();
+});
+
+app.get("/api/reglages", async () => magasin.instantane().reglages);
+app.patch<{ Body: Record<string, unknown> }>("/api/reglages", async (req, rep) => {
+  if (!req.body || typeof req.body !== "object") return rep.code(400).send({ erreur: "objet de réglages attendu" });
+  const { erreur } = magasin.modifierReglages(req.body, origine(req.ip));
+  return erreur ? rep.code(400).send({ erreur }) : magasin.instantane().reglages;
+});
+app.post<{ Params: { id: string }; Body: { exclue: boolean } }>("/api/pieces/:id/exclusion", async (req, rep) => {
+  if (typeof req.body?.exclue !== "boolean") return rep.code(400).send({ erreur: "exclue : booléen attendu" });
+  if (!magasin.instantane().pieces.some((p) => p.id === req.params.id)) return rep.code(404).send({ erreur: "pièce inconnue" });
+  magasin.exclure(req.params.id, req.body.exclue, origine(req.ip));
   return magasin.instantane();
 });
 
@@ -49,4 +77,4 @@ if (fs.existsSync(DIST)) await app.register(fastifyStatic, { root: DIST });
 else app.get("/", async () => "Interface non compilée : npm run build (ou npm run dev → http://localhost:5173)");
 
 await app.listen({ port: config.port, host: config.host });
-console.log(`[app] http://localhost:${config.port}  pièces=${config.sourcePieces}  mqtt=${config.mqttUrl || "non (chaudière simulée)"}  écriture OFV=${config.ofvEcriture ? "OUI" : "non"}`);
+console.log(`[app] http://localhost:${config.port}  pièces=${config.sourcePieces}  mqtt=${config.mqttUrl || "non (chaudière simulée)"}  écriture OFV=${config.ofvEcriture ? "OUI" : "non"}  données=${config.donnees}`);

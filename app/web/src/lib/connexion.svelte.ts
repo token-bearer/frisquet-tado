@@ -18,4 +18,5 @@ const poster = (url: string, corps: unknown) =>
   fetch(url, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(corps) });
 
 export const choisirMode = (mode: Mode) => poster("/api/mode", { mode });
-export const basculerBoost = (actif: boolean) => poster("/api/boost", { actif });
+export const arreterBoost = () => fetch("/api/boost", { method: "DELETE" });
+export const exclurePiece = (id: string, exclue: boolean) => poster(`/api/pieces/${encodeURIComponent(id)}/exclusion`, { exclue });

@@ -1,21 +1,20 @@
 <script lang="ts">
   // Écran d'accueil : conçu à 720 px de large (Touch Display 2 en portrait), réduit par `zoom` sur un écran plus étroit.
   import type { Mode } from "../../commun/types.ts";
-  import { connexion, choisirMode, basculerBoost } from "./lib/connexion.svelte.ts";
+  import { connexion, choisirMode, arreterBoost } from "./lib/connexion.svelte.ts";
   import { fr } from "./lib/format.ts";
   import Jauge from "./lib/Jauge.svelte";
   import CartePiece from "./lib/CartePiece.svelte";
 
-  const MODES: [Mode, string][] = [["auto", "Auto"], ["confort", "Confort"], ["reduit", "Réduit"], ["horsgel", "Hors gel"]];
-  const GARDE_FOU_MS = 30 * 60_000;
+  // Écran provisoire (lot 1) : refait d'après les maquettes validées au lot 4.
+  const MODES: [Mode, string][] = [["auto", "Auto"], ["horsgel", "Hors gel"], ["arret", "Arrêt"], ["boost", "Boost"]];
 
   let largeur = $state(720);
   let e = $derived(connexion.etat);
   let v = $derived(e?.virtuelle);
   let chauffe = $derived((v?.deficit ?? 0) > 0);
-  let pilote = $derived(e?.pieces.find((p) => p.id === v?.pilote));
+  let cible = $derived(e?.pieces.find((p) => p.id === v?.cible));
   let heure = $derived(e ? new Date(e.heure).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" }) : "--:--");
-  const muette = (maj: number | null) => !e || maj === null || e.heure - maj > GARDE_FOU_MS;
 </script>
 
 <svelte:window bind:innerWidth={largeur} />
@@ -26,8 +25,8 @@
     <div class="etats">
       <span class="puce" class:ko={!connexion.en_ligne}><i></i>Serveur</span>
       <span class="puce" class:ko={!e?.liens.mqtt} title="MQTT vers OpenFrisquetVisio"><i></i>Radio</span>
-      <span class="puce" class:ko={!v?.piecesFraiches}>
-        <i></i>{e?.liens.pieces === "simulation" ? "simu" : "tado"} {v?.piecesFraiches ?? 0}/{e?.pieces.length ?? 0}
+      <span class="puce" class:ko={!v?.piecesRetenues}>
+        <i></i>{e?.liens.pieces === "simulation" ? "simu" : "tado"} {v?.piecesRetenues ?? 0}/{e?.pieces.length ?? 0}
       </span>
     </div>
   </header>
@@ -47,9 +46,9 @@
         <div class="ligne"><span class="k">Vue chaudière Z1</span><span class="v petit">{fr(e.chaudiere.ambianceZ1)} / {fr(e.chaudiere.consigneZ1)}</span></div>
         <div class="calcul">
           {#if v.gardeFou}
-            <b>garde-fou</b> : aucune pièce depuis 30 min → ambiance = consigne
+            <b>garde-fou</b> : aucune pièce depuis {e.reglages.muetteMin} min → ambiance = consigne de repli
           {:else}
-            {fr(v.consigne)} − <b>{fr(v.deficit)}</b> ({pilote?.nom}, la plus en déficit)
+            {fr(v.consigne)} − <b>{fr(v.deficit)}</b> ({cible?.nom}{v.mode === "horsgel" ? ", la plus froide" : v.mode === "auto" ? ", la plus en retard" : ""}) · mode {v.mode}
           {/if}
         </div>
       </div>
@@ -58,16 +57,16 @@
     <div class="titre"><h2>Pièces</h2><span>consignes réglées dans tado</span></div>
     <section class="pieces">
       {#each e.pieces as p (p.id)}
-        <CartePiece piece={p} pilote={p.id === v.pilote} muette={muette(p.maj)} />
+        <CartePiece piece={p} cible={p.id === v.cible} />
       {/each}
     </section>
 
     <footer class="bas">
       <div class="modes">
         {#each MODES as [m, lib]}
-          <button type="button" aria-pressed={e.mode === m} onclick={() => choisirMode(m)}>{lib}</button>
+          <button type="button" class:boost={m === "boost"} aria-pressed={e.mode === m}
+            onclick={() => (m === "boost" && e.mode === "boost" ? arreterBoost() : choisirMode(m))}>{lib}{m === "boost" ? ` ${e.reglages.boostMin} min` : ""}</button>
         {/each}
-        <button type="button" class="boost" aria-pressed={e.boostJusqua !== null} onclick={() => basculerBoost(e.boostJusqua === null)}>Boost 30 min</button>
       </div>
       <div class="pied">
         <span>écriture OFV : {e.liens.ecritureOfv ? "ACTIVE" : "désactivée"}</span>
@@ -109,7 +108,7 @@
   .pieces { display: flex; flex-direction: column; gap: 10px; }
 
   .bas { margin-top: auto; display: flex; flex-direction: column; gap: 14px; }
-  .modes { display: grid; grid-template-columns: repeat(4, 1fr) 1.1fr; gap: 10px; }
+  .modes { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
   .modes button { font-size: 19px; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 16px 6px; cursor: pointer; }
   .modes button[aria-pressed="true"] { background: var(--set); color: #08131a; border-color: var(--set); font-weight: 600; }
   .modes button.boost[aria-pressed="true"] { background: var(--heat); border-color: var(--heat); }
