@@ -1,0 +1,738 @@
+<title>Réglages passerelle</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600&family=Inter:wght@400;500;600&display=swap">
+<style>
+/* Maquette de la page Réglages (cahier des charges v1, PG-03 et CFG-01 à CFG-09). Mêmes jetons que accueil.html et
+   historique.html (validées). L'écran 720 × 1280 est dessiné à taille réelle puis mis à l'échelle ; notes à côté. */
+:root {
+  --bg: #0d1217;
+  --surface: #151d25;
+  --surface-2: #1b2631;
+  --line: #263340;
+  --fg: #e7eef3;
+  --muted: #8796a3;
+  --dim: #56636f;
+  --heat: #cb7415;
+  --set: #6fcbd8;
+  --ext: #9fb0bf;
+  --sun: #f5c84c;
+  --ok: #5dc28f;
+  --warn: #e7b54c;
+  --alert: #ff5a4f;
+  --font-display: "Sora", "Inter", system-ui, sans-serif;
+  --font-text: "Inter", system-ui, -apple-system, sans-serif;
+  --font-num: "Inter", system-ui, -apple-system, sans-serif;
+  color-scheme: dark;
+}
+html, body { height: auto; }
+body {
+  background: var(--bg); color: var(--fg); font-family: var(--font-text); margin: 0;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 24px;
+}
+.page { display: flex; gap: 32px; align-items: flex-start; justify-content: center; flex-wrap: wrap; max-width: 1100px; margin: 0 auto; }
+.cadre { position: relative; border-radius: 22px; overflow: hidden; box-shadow: 0 0 0 10px #05080b, 0 0 0 11px #2a3642, 0 30px 60px rgba(0,0,0,.5); flex: 0 0 auto; }
+.ecran { position: absolute; top: 0; left: 0; width: 720px; height: 1280px; box-sizing: border-box; transform-origin: 0 0; background: var(--bg);
+  display: flex; flex-direction: column; padding: 22px 28px 0; gap: 14px; font-size: 22px; overflow: hidden; }
+.num { font-family: var(--font-num); font-weight: 500; font-variant-numeric: tabular-nums; letter-spacing: -.01em; }
+button { font: inherit; color: inherit; }
+
+/* --- notes --- */
+.notes { flex: 1 1 300px; min-width: 0; max-width: 380px; display: flex; flex-direction: column; gap: 14px; color: var(--muted); font-size: 14px; line-height: 1.55; }
+.notes h1 { font-family: var(--font-display); font-weight: 600; font-size: 22px; color: var(--fg); margin: 0; text-wrap: balance; }
+.notes h2 { font-size: 13px; letter-spacing: .08em; text-transform: uppercase; color: var(--fg); margin: 8px 0 0; }
+.notes p, .notes ul { margin: 0; }
+.notes ul { padding-left: 18px; }
+.notes b { color: var(--fg); font-weight: 500; }
+.notes .badge { align-self: flex-start; font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: var(--warn); border: 1px solid var(--warn); border-radius: 999px; padding: 3px 10px; }
+.notes .choix { display: flex; flex-wrap: wrap; gap: 6px; }
+.notes .choix button { font-size: 13px; color: var(--muted); background: var(--surface); border: 1px solid var(--line); border-radius: 999px; padding: 6px 12px; cursor: pointer; }
+.notes .choix button[aria-pressed="true"] { color: var(--set); border-color: var(--set); }
+.notes .choix button:disabled { opacity: .4; cursor: default; }
+
+/* --- barre du haut et onglets (identiques aux autres pages) --- */
+.barre { display: flex; align-items: center; justify-content: space-between; color: var(--muted); }
+.barre .heure { font-family: var(--font-display); font-size: 30px; color: var(--fg); font-weight: 400; font-variant-numeric: tabular-nums; }
+.etats { display: flex; gap: 8px; }
+.puce { display: inline-flex; align-items: center; gap: 6px; padding: 6px 11px; border-radius: 999px; background: var(--surface); border: 1px solid var(--line); font-size: 14px; color: var(--muted); white-space: nowrap; }
+.puce i { width: 9px; height: 9px; border-radius: 50%; background: var(--ok); display: inline-block; }
+.onglets { flex: 0 0 auto; display: grid; grid-template-columns: repeat(4, 1fr); margin: 0 -28px; border-top: 1px solid var(--line); background: #0a0f13; }
+.onglets a { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 10px 0 14px; color: var(--muted); text-decoration: none; font-size: 15px; min-height: 64px; box-sizing: border-box; }
+.onglets a svg { width: 26px; height: 26px; }
+.onglets a[aria-current="page"] { color: var(--fg); box-shadow: inset 0 3px 0 var(--set); }
+
+/* --- zone centrale --- */
+.vue { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; gap: 14px; }
+.defile { flex: 1 1 auto; min-height: 0; overflow-y: auto; scrollbar-width: none; touch-action: pan-y; display: flex; flex-direction: column; gap: 14px; padding-bottom: 14px;
+  -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 24px), transparent 100%); mask-image: linear-gradient(to bottom, #000 calc(100% - 24px), transparent 100%); }
+.defile::-webkit-scrollbar { display: none; }
+
+/* liste des rubriques */
+.groupe { display: flex; flex-direction: column; gap: 8px; }
+.groupe > h2 { margin: 0 4px; font-size: 13px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); font-weight: 500; }
+.rubriques { background: var(--surface); border-radius: 16px; overflow: hidden; flex: 1 1 auto; display: flex; flex-direction: column; }
+.liste .groupe { flex: var(--n) 1 auto; }   /* les lignes se partagent toute la hauteur */
+.rubrique { width: 100%; display: flex; align-items: center; gap: 16px; padding: 0 18px; flex: 1 1 0; min-height: 98px; background: none; border: 0; text-align: left; cursor: pointer; }
+.rubrique + .rubrique { border-top: 1px solid var(--line); }
+.rubrique .ico { flex: 0 0 auto; width: 50px; height: 50px; border-radius: 14px; background: var(--surface-2); display: grid; place-items: center; color: var(--set); }
+.rubrique .ico svg { width: 26px; height: 26px; }
+.rubrique .txt { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 5px; }
+.rubrique .txt b { font-size: 20px; font-weight: 500; }
+.rubrique .txt span { font-size: 15px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rubrique .chev { flex: 0 0 auto; width: 22px; height: 22px; color: var(--dim); }
+.pied { margin: 0; text-align: center; font-size: 13px; color: var(--dim); }
+
+/* en-tête d'une rubrique */
+.entete { display: flex; align-items: center; gap: 12px; min-height: 48px; }
+.retour { width: 48px; height: 48px; border-radius: 14px; border: 1px solid var(--line); background: var(--surface); display: grid; place-items: center; cursor: pointer; flex: 0 0 auto; }
+.retour svg { width: 22px; height: 22px; }
+.entete h1 { margin: 0; font-family: var(--font-display); font-size: 24px; font-weight: 600; flex: 1 1 auto; }
+.entete .ref { font-size: 13px; color: var(--dim); }
+
+/* cartes de réglages */
+.carte { background: var(--surface); border-radius: 16px; padding: 4px 18px; display: flex; flex-direction: column; }
+.carte > h3 { margin: 12px 0 2px; font-size: 13px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); font-weight: 500; }
+.ligne { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 84px; padding: 10px 0; box-sizing: border-box; }
+.ligne + .ligne, h3 + .ligne { border-top: 1px solid var(--line); }
+h3 + .ligne { border-top: 0; }
+.ligne .lib { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.ligne .lib b { font-size: 19px; font-weight: 500; }
+.ligne .lib span { font-size: 14px; color: var(--muted); line-height: 1.4; }
+.ligne .val { font-size: 19px; color: var(--fg); text-align: right; white-space: nowrap; }
+.ligne .val.mute { color: var(--muted); }
+.aide { font-size: 14px; color: var(--muted); line-height: 1.45; margin: 0 4px; }
+.aide b { color: var(--fg); font-weight: 500; }
+
+/* contrôles */
+.pas { display: flex; align-items: center; gap: 4px; flex: 0 0 auto; }
+.pas button { width: 52px; height: 52px; border-radius: 14px; border: 0; background: var(--surface-2); font-size: 26px; line-height: 1; cursor: pointer; }
+.pas button:disabled { color: var(--dim); cursor: default; }
+.pas output { min-width: 104px; text-align: center; font-size: 24px; }
+.pas output small { font-size: 15px; color: var(--muted); margin-left: 3px; font-weight: 400; }
+.bascule { flex: 0 0 auto; width: 68px; height: 40px; border-radius: 999px; border: 0; background: var(--line); position: relative; cursor: pointer; }
+.bascule::after { content: ""; position: absolute; top: 4px; left: 4px; width: 32px; height: 32px; border-radius: 50%; background: var(--fg); transition: left .15s; }
+.bascule[aria-checked="true"] { background: var(--ok); }
+.bascule[aria-checked="true"]::after { left: 32px; }
+.segment { display: flex; gap: 2px; background: var(--surface-2); border-radius: 14px; padding: 4px; flex: 0 0 auto; }
+.segment button { border: 0; background: none; color: var(--muted); border-radius: 10px; min-height: 46px; padding: 0 18px; font-size: 17px; cursor: pointer; }
+.segment button[aria-pressed="true"] { background: var(--set); color: #08131a; font-weight: 600; }
+.champ { min-width: 200px; min-height: 52px; box-sizing: border-box; border-radius: 12px; border: 1px solid var(--line); background: var(--bg); padding: 0 14px; font-size: 19px; text-align: right; cursor: pointer; }
+.champ.modifie { border-color: var(--set); }
+.btn { min-height: 60px; border-radius: 14px; border: 0; padding: 0 22px; font-size: 19px; font-weight: 500; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 10px; }
+.btn svg { width: 22px; height: 22px; }
+.btn.prim { background: var(--set); color: #08131a; font-weight: 600; }
+.btn.sec { background: var(--surface-2); color: var(--fg); }
+.btn.danger { background: none; color: var(--alert); border: 1px solid rgba(255,90,79,.5); }
+.btn.plein { width: 100%; }
+.btn:disabled { background: var(--surface-2); color: var(--dim); cursor: default; }
+.boutons { display: flex; gap: 10px; }
+.boutons .btn { flex: 1 1 0; }
+.point { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: var(--ok); margin-right: 8px; vertical-align: middle; }
+.point.warn { background: var(--warn); } .point.off { background: var(--dim); }
+.ligne .lib b, .support .haut b { display: flex; align-items: center; gap: 10px; white-space: nowrap; }
+.ligne .lib .tag, .tag { font-size: 10px; line-height: normal; letter-spacing: .08em; text-transform: uppercase; border-radius: 999px; padding: 1px 6px; border: 1px solid; font-weight: 500; }
+.lib .tag.cible, .tag.cible { color: var(--ok); } .lib .tag.muette, .tag.muette { color: var(--warn); } .lib .tag.exclue, .tag.exclue { color: var(--muted); } .tag.actuel { color: var(--set); }
+
+/* recherche d'adresse */
+.recherche { display: flex; align-items: center; gap: 12px; min-height: 60px; border-radius: 14px; background: var(--bg); border: 1px solid var(--line); padding: 0 16px; margin: 8px 0 4px; }
+.recherche:focus-within { border-color: var(--set); }
+.recherche svg { width: 22px; height: 22px; color: var(--muted); flex: 0 0 auto; }
+.recherche input { flex: 1 1 auto; min-width: 0; background: none; border: 0; outline: 0; color: var(--fg); font: inherit; font-size: 19px; }
+.recherche input::placeholder { color: var(--dim); }
+.resultats { display: flex; flex-direction: column; }
+.resultats button { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; min-height: 64px; justify-content: center; padding: 0 16px; border: 0; border-radius: 12px; background: none; text-align: left; cursor: pointer; }
+.resultats button:hover, .resultats button:active { background: var(--surface-2); }
+.resultats button b { font-size: 18px; font-weight: 500; }
+.resultats button span { font-size: 14px; color: var(--muted); }
+.resultats p { margin: 8px 16px; font-size: 15px; color: var(--muted); }
+.choixf button[aria-pressed="true"] { background: var(--surface-2); box-shadow: inset 3px 0 0 var(--set); }
+.coord { display: flex; align-items: center; gap: 10px; }
+.coord .segment button { padding: 0 14px; }
+.coord .champ { min-width: 130px; }
+
+/* pièces */
+.piece .lib { cursor: pointer; flex: 1 1 auto; }
+.piece.exclue .lib b { color: var(--muted); }
+
+/* stockage */
+.support { display: flex; flex-direction: column; gap: 12px; padding: 16px 0; }
+.support + .support { border-top: 1px solid var(--line); }
+.support .haut { display: flex; align-items: center; gap: 14px; }
+.support .haut svg { width: 30px; height: 30px; color: var(--set); flex: 0 0 auto; }
+.support .haut b { font-size: 19px; font-weight: 500; }
+.support .haut > span { margin-left: auto; font-size: 15px; color: var(--muted); }
+.support.absent { opacity: .5; }
+.jauge-h { height: 10px; border-radius: 999px; background: var(--surface-2); overflow: hidden; display: flex; }
+.jauge-h i { display: block; height: 100%; }
+.support .det { font-size: 14px; color: var(--muted); display: flex; justify-content: space-between; }
+
+/* feuille (fenêtre du bas) */
+.voile { position: absolute; inset: 0; background: rgba(4,7,10,.62); display: flex; align-items: flex-end; z-index: 5; }
+.voile[hidden] { display: none; }
+.feuille { width: 100%; box-sizing: border-box; background: var(--surface); border-radius: 24px 24px 0 0; padding: 14px 28px 28px; display: flex; flex-direction: column; gap: 16px; max-height: 92%; overflow-y: auto; scrollbar-width: none;
+  box-shadow: 0 -20px 50px rgba(0,0,0,.45); }
+.feuille .poignee { align-self: center; width: 54px; height: 5px; border-radius: 999px; background: var(--line); }
+.feuille h2 { margin: 0; font-family: var(--font-display); font-size: 24px; font-weight: 600; }
+.feuille p { margin: 0; font-size: 17px; color: var(--muted); line-height: 1.5; }
+.feuille p b { color: var(--fg); font-weight: 500; }
+.feuille ol { margin: 0; padding-left: 24px; font-size: 17px; color: var(--muted); line-height: 1.6; }
+.feuille ol b { color: var(--fg); font-weight: 500; }
+.affiche { text-align: center; font-size: 40px; letter-spacing: .06em; min-height: 64px; border-radius: 14px; background: var(--bg); display: grid; place-items: center; }
+.affiche .vide { color: var(--dim); }
+.affiche.erreur { color: var(--alert); }
+.pave { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.pave button { height: 78px; border-radius: 16px; border: 0; background: var(--surface-2); font-size: 30px; cursor: pointer; font-family: var(--font-num); }
+.pave button.vide { visibility: hidden; }
+.pave button svg { width: 30px; height: 30px; }
+.etapes { display: flex; flex-direction: column; gap: 4px; }
+.etape { display: flex; align-items: center; gap: 14px; min-height: 52px; font-size: 18px; color: var(--dim); }
+.etape .rond { width: 28px; height: 28px; border-radius: 50%; border: 2px solid var(--line); display: grid; place-items: center; flex: 0 0 auto; box-sizing: border-box; }
+.etape.encours { color: var(--fg); } .etape.encours .rond { border-color: var(--set); border-top-color: transparent; animation: tourne 0.9s linear infinite; }
+.etape.fait { color: var(--muted); } .etape.fait .rond { border-color: var(--ok); background: var(--ok); }
+.etape.fait .rond::after { content: ""; width: 10px; height: 5px; border-left: 2.5px solid #08131a; border-bottom: 2.5px solid #08131a; transform: rotate(-45deg) translate(1px, -1px); }
+.etape.echec { color: var(--alert); } .etape.echec .rond { border-color: var(--alert); background: var(--alert); }
+.etape small { margin-left: auto; font-size: 15px; color: var(--muted); }
+@keyframes tourne { to { transform: rotate(360deg); } }
+.progres { height: 14px; border-radius: 999px; background: var(--bg); overflow: hidden; }
+.progres i { display: block; height: 100%; width: 0; background: var(--set); border-radius: 999px; transition: width .25s linear; }
+.compte { font-size: 64px; text-align: center; }
+.chips { display: flex; flex-wrap: wrap; gap: 10px; }
+.chips button { min-height: 52px; padding: 0 20px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface-2); font-size: 18px; cursor: pointer; }
+.chips button[aria-pressed="true"] { border-color: var(--set); color: var(--set); }
+.encart { border-radius: 14px; background: var(--bg); padding: 14px 16px; font-size: 16px; color: var(--muted); line-height: 1.5; }
+.encart b { color: var(--fg); font-weight: 500; }
+.encart.alerte { border: 1px solid rgba(255,90,79,.45); }
+.verifs { display: flex; flex-direction: column; gap: 8px; font-size: 16px; }
+.verifs div { display: flex; justify-content: space-between; gap: 12px; color: var(--muted); }
+.verifs div b { color: var(--fg); font-weight: 500; }
+.verifs .ok::before { content: "✓ "; color: var(--ok); }
+
+/* message bref */
+.toast { position: absolute; left: 50%; top: 78px; transform: translate(-50%, -16px); opacity: 0; background: #0a0f13; border: 1px solid var(--line); border-radius: 999px; padding: 12px 22px; font-size: 17px; white-space: nowrap; pointer-events: none; transition: opacity .2s, transform .2s; z-index: 9; }
+.toast.vu { opacity: 1; transform: translate(-50%, 0); }
+.toast i { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: var(--ok); margin-right: 10px; vertical-align: middle; }
+.toast.warn i { background: var(--warn); }
+</style>
+
+<div class="page">
+  <div class="cadre" id="cadre">
+    <div class="ecran" id="ecran">
+      <div class="barre">
+        <span class="heure" id="heure">14:32</span>
+        <div class="etats">
+          <span class="puce"><i></i><span>tado 7/7</span></span>
+          <span class="puce"><i></i><span>Chaudière</span></span>
+          <span class="puce"><i></i><span>Météo</span></span>
+        </div>
+      </div>
+
+      <div class="vue" id="vue"></div>
+
+      <nav class="onglets" aria-label="Pages">
+        <a href="accueil.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 3 2 11h3v9h5v-6h4v6h5v-9h3L12 3Z"/></svg>Accueil</a>
+        <a href="historique.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M3 3v18h18M7 15l4-5 3 3 5-7"/></svg>Historique</a>
+        <a href="#" aria-current="page" data-a="ouvrir" data-v="liste"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M19.4 13a7.6 7.6 0 0 0 0-2l2.1-1.6-2-3.4-2.5 1a7.4 7.4 0 0 0-1.7-1L15 3.3h-4l-.4 2.7a7.4 7.4 0 0 0-1.7 1l-2.5-1-2 3.4L6.6 11a7.6 7.6 0 0 0 0 2l-2.1 1.6 2 3.4 2.5-1c.5.4 1.1.8 1.7 1l.4 2.7h4l.4-2.7c.6-.2 1.2-.6 1.7-1l2.5 1 2-3.4L19.4 13ZM13 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7Z" transform="translate(-1 0)"/></svg>Réglages</a>
+        <a href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M3 12h4l3-8 4 16 3-8h4"/></svg>Diagnostic</a>
+      </nav>
+
+      <div class="voile" id="voile" hidden><div class="feuille" id="feuille" role="dialog" aria-modal="true"></div></div>
+      <div class="toast" id="toast"></div>
+    </div>
+  </div>
+
+  <aside class="notes">
+    <span class="badge">Maquette · données simulées</span>
+    <h1>Réglages (PG-03, CFG-01 à 09)</h1>
+    <p>Liste des rubriques en trois groupes, chaque ligne résume les valeurs en cours ; toucher une ligne ouvre la rubrique, ‹ revient à la liste. Tout changement est <b>appliqué tout de suite</b>, sans bouton Enregistrer ni redémarrage (sauf réseau et import, confirmés).</p>
+    <h2>Vu depuis</h2>
+    <div class="choix" id="n-vu">
+      <button type="button" data-vu="coffret" aria-pressed="true">Écran du coffret</button>
+      <button type="button" data-vu="reseau" aria-pressed="false">Navigateur du réseau</button>
+    </div>
+    <p>Depuis le réseau, le code est déjà saisi pour cet appareil (IHM-07, 90 jours) ; le changement de code reste réservé à l'écran du coffret (IHM-08).</p>
+    <h2>Scénarios</h2>
+    <div class="choix" id="n-ssd">
+      <button type="button" data-ssd="vierge" aria-pressed="true">SSD vierge</button>
+      <button type="button" data-ssd="absent" aria-pressed="false">Pas de SSD</button>
+    </div>
+    <div class="choix" id="n-capteur">
+      <button type="button" data-c="1" aria-pressed="true">Capteur de présence</button>
+      <button type="button" data-c="0" aria-pressed="false">Sans capteur</button>
+    </div>
+    <div class="choix" id="n-usb">
+      <button type="button" data-u="1" aria-pressed="true">Clé USB branchée</button>
+      <button type="button" data-u="0" aria-pressed="false">Pas de clé USB</button>
+    </div>
+    <div class="choix">
+      <button type="button" id="n-echec" aria-pressed="false">Migration en échec</button>
+      <button type="button" id="n-confirme" disabled>Confirmer depuis la nouvelle adresse</button>
+    </div>
+    <h2>Règles</h2>
+    <ul>
+      <li>Valeurs numériques : boutons − / + (cibles de 52 px), bornes grisées.</li>
+      <li>Saisie de chiffres (code, IP, coordonnées, code d'appairage) : <b>pavé intégré</b> en bas d'écran.</li>
+      <li>Saisie de texte (nom d'hôte, NTP, nom de pièce) : clavier visuel du système (<b>hypothèse</b> : squeekboard de Raspberry Pi OS) ; noms de pièce proposés en pastilles.</li>
+      <li>Réseau : annulé tout seul sans confirmation depuis la nouvelle adresse sous 2 min (CFG-08).</li>
+      <li>Retirer un tado, importer, formater, migrer : confirmation explicite.</li>
+      <li>Export / import : code demandé même sur l'écran du coffret (EXP-06b). Sur le coffret, par <b>clé USB</b> branchée au Pi (choix des archives présentes) ; depuis le réseau, <b>téléchargement</b> et <b>envoi</b> de fichier.</li>
+      <li>Extérieur : recherche d'adresse par la <b>Base Adresse Nationale</b> (api-adresse.data.gouv.fr, gratuite, sans clé, France) ; coordonnées toujours modifiables à la main.</li>
+      <li>Présence : le Touch Display 2 n'a <b>aucun capteur</b>. Option matérielle proposée : radar <b>LD2410C</b> (24 GHz, quelques euros, voit à travers le plastique du coffret, sortie tout-ou-rien sur un GPIO). Sans capteur, la ligne reste grisée.</li>
+      <li>Réseau : l'adresse et le nom passent par Appliquer (retour automatique) ; fuseau horaire et NTP sont appliqués tout de suite.</li>
+    </ul>
+  </aside>
+</div>
+
+<script>
+(function () {
+  const fr = (v, d = 1) => v.toFixed(d).replace(".", ",").replace("-", "−");
+  const $ = id => document.getElementById(id);
+
+  // ---- mise à l'échelle et horloge (comme les autres maquettes)
+  const cadre = $("cadre"), ecran = $("ecran");
+  function ajuster() {
+    const dispo = Math.min(document.body.clientWidth - 24, 720);
+    const k = Math.max(Math.min(dispo / 720, (window.innerHeight - 60) / 1280, 1), 0.3);
+    ecran.style.transform = `scale(${k})`; cadre.style.width = 720 * k + "px"; cadre.style.height = 1280 * k + "px";
+  }
+  window.addEventListener("resize", ajuster); ajuster();
+  const horloge = () => $("heure").textContent = new Date().toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
+  horloge(); setInterval(horloge, 15000);
+
+  // ---- état simulé
+  const DEFAUTS = { repli: 20, horsGel: 7, boost: 30, muette: 30, defMin: -3, defMax: 5, veille: 5 };
+  const S = {
+    vu: "coffret", page: "liste", ...DEFAUTS,
+    meteo: true, lat: "48,86", lon: "2,36", ouest: false, lieu: "75004 Paris",
+    codeLong: 4, codeDate: "12 nov. 2026",
+    reseau: { mode: "dhcp", adresse: "192.168.1.42", masque: "255.255.255.0", passerelle: "192.168.1.1", dns: "192.168.1.1", hote: "frisquet", ntp: "pool.ntp.org" },
+    brouillon: null, fuseau: 0,
+    pieces: [
+      { nom: "Bureau", n: 1, t: 20.1, h: 48, age: "il y a 1 min" },
+      { nom: "Couloir", n: 2, t: 18.6, h: 51, age: "il y a 2 min", exclue: true },
+      { nom: "Chambre 1", n: 3, t: 19.4, h: 52, age: "il y a 1 min", cible: true },
+      { nom: "Chambre 2", n: 4, t: 19.9, h: 50, age: "il y a 3 min" },
+      { nom: "Chambre 3", n: 5, t: 19.2, h: 55, age: "muette depuis 42 min", muette: true },
+      { nom: "Salon", n: 6, t: 20.3, h: 47, age: "il y a 1 min" },
+      { nom: "Cuisine", n: 7, t: 19.0, h: 58, age: "il y a 2 min" },
+    ],
+    presence: true, portee: 1.5, capteur: true, usb: true,
+    ssd: "vierge", support: "sd", ancienne: false, echec: false,
+    sansHisto: false, dernierExport: "jamais", precedent: null,
+  };
+  const PAS = {
+    repli:   { step: .5, min: 15, max: 23,  d: 1, u: "°C" },
+    horsGel: { step: .5, min: 5,  max: 12,  d: 1, u: "°C" },
+    boost:   { step: 15, min: 15, max: 120, d: 0, u: "min" },
+    muette:  { step: 5,  min: 10, max: 120, d: 0, u: "min" },
+    defMin:  { step: .5, min: -5, max: 0,   d: 1, u: "°C" },
+    defMax:  { step: .5, min: 1,  max: 8,   d: 1, u: "°C" },
+    veille:  { step: 1,  min: 1,  max: 30,  d: 0, u: "min" },
+    portee:  { step: .5, min: .5, max: 3,   d: 1, u: "m" },
+  };
+
+  // ---- pictos
+  const I = {
+    regulation: '<path d="M14 14.8V5a2 2 0 0 0-4 0v9.8a4 4 0 1 0 4 0Z"/><path d="M12 9v8"/>',
+    pieces: '<rect x="5" y="3" width="14" height="18" rx="4"/><circle cx="12" cy="11" r="3.5"/><path d="M10 17.5h4"/>',
+    exterieur: '<circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/>',
+    ecran: '<rect x="6" y="2.5" width="12" height="19" rx="2.5"/><path d="M10.5 18.5h3"/>',
+    code: '<rect x="5" y="10.5" width="14" height="10" rx="2.5"/><path d="M8.5 10.5V7.5a3.5 3.5 0 0 1 7 0v3M12 14.5v2"/>',
+    reseau: '<rect x="9" y="3" width="6" height="5" rx="1"/><rect x="3" y="16" width="6" height="5" rx="1"/><rect x="15" y="16" width="6" height="5" rx="1"/><path d="M12 8v4M6 16v-4h12v4"/>',
+    stockage: '<rect x="3" y="7" width="18" height="10" rx="2.5"/><path d="M7 12h.01M11 12h6"/>',
+    sauvegarde: '<path d="M12 3v11M7.5 9.5 12 14l4.5-4.5M4 16.5v3A1.5 1.5 0 0 0 5.5 21h13a1.5 1.5 0 0 0 1.5-1.5v-3"/>',
+    importer: '<path d="M12 14V3M7.5 7.5 12 3l4.5 4.5M4 16.5v3A1.5 1.5 0 0 0 5.5 21h13a1.5 1.5 0 0 0 1.5-1.5v-3"/>',
+    plus: '<path d="M12 5v14M5 12h14"/>',
+    efface: '<path d="M9 5h11v14H9l-6-7 6-7Z"/><path d="m12.5 9.5 5 5M17.5 9.5l-5 5"/>',
+    sd: '<path d="M7 3h7l4 4v13a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1Z"/><path d="M9.5 6.5v2.5M12 6.5v2.5M14.5 7.5v1.5"/>',
+    nvme: '<rect x="2.5" y="8" width="19" height="8" rx="1.5"/><path d="M5.5 11h6M5.5 13h4M17 12h.01M21.5 10.5v3"/>',
+  };
+  const svg = (k, cls = "") => `<svg ${cls ? `class="${cls}"` : ""} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${I[k]}</svg>`;
+  const CHEV = '<svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  const RETOUR = '<button type="button" class="retour" data-a="ouvrir" data-v="liste" aria-label="Retour aux réglages"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>';
+
+  // ---- briques
+  const valPas = k => { const p = PAS[k], v = S[k]; return `${k === "defMax" ? "+" : ""}${fr(v, p.d)}<small>${p.u}</small>`; };
+  const pas = k => `<div class="pas"><button type="button" data-a="pas" data-v="${k}:-1" ${S[k] <= PAS[k].min ? "disabled" : ""} aria-label="Moins">−</button><output class="num">${valPas(k)}</output><button type="button" data-a="pas" data-v="${k}:1" ${S[k] >= PAS[k].max ? "disabled" : ""} aria-label="Plus">+</button></div>`;
+  const bascule = (a, v, on, lib) => `<button type="button" class="bascule" role="switch" aria-checked="${on}" aria-label="${lib}" data-a="${a}" data-v="${v}"></button>`;
+  const ligne = (titre, aide, droite, cls = "") => `<div class="ligne ${cls}"><div class="lib"><b>${titre}</b>${aide ? `<span>${aide}</span>` : ""}</div>${droite}</div>`;
+  const entete = (titre, ref) => `<div class="entete">${RETOUR}<h1>${titre}</h1><span class="ref">${ref}</span></div>`;
+
+  const actives = () => S.pieces.filter(p => !p.exclue).length;
+  const RUBRIQUES = [
+    { groupe: "Chauffage", items: [
+      { id: "regulation", nom: "Régulation", res: () => `repli ${fr(S.repli)} °C · hors gel ${fr(S.horsGel)} °C · boost ${S.boost} min` },
+      { id: "pieces", nom: "Pièces Matter", res: () => `${S.pieces.length} tado · ${S.pieces.length - actives()} exclue${S.pieces.length - actives() > 1 ? "s" : ""} · 1 muette` },
+      { id: "exterieur", nom: "Extérieur", res: () => S.meteo ? `Open-Meteo · ${S.lieu === "saisie manuelle" ? `${S.lat} N, ${S.lon} ${S.ouest ? "O" : "E"}` : S.lieu}` : "Open-Meteo désactivé" },
+    ]},
+    { groupe: "Coffret", items: [
+      { id: "ecran", nom: "Écran", res: () => `veille après ${S.veille} min${S.capteur && S.presence ? ` · réveil à l'approche (${fr(S.portee)} m)` : ""}` },
+      { id: "code", nom: "Code d'accès", res: () => `${S.codeLong} chiffres · modifié le ${S.codeDate}` },
+    ]},
+    { groupe: "Système", items: [
+      { id: "reseau", nom: "Réseau", res: () => `${S.reseau.mode === "dhcp" ? "DHCP" : "IP fixe"} · ${S.reseau.adresse} · ${S.reseau.hote}.local` },
+      { id: "stockage", nom: "Stockage", res: () => S.support === "sd" ? `microSD · 18,2 Go libres${S.ssd !== "absent" ? " · SSD détecté" : ""}` : "SSD NVMe · 237 Go libres" },
+      { id: "sauvegarde", nom: "Sauvegarde", res: () => `dernier export : ${S.dernierExport}${S.vu === "coffret" ? (S.usb ? " · clé USB branchée" : " · pas de clé USB") : ""}` },
+    ]},
+  ];
+
+  // ---- pages
+  const PAGES = {
+    liste: () => `<div class="defile liste">${RUBRIQUES.map(g => `<section class="groupe" style="--n:${g.items.length}"><h2>${g.groupe}</h2><div class="rubriques">${g.items.map(r =>
+        `<button type="button" class="rubrique" data-a="ouvrir" data-v="${r.id}"><span class="ico">${svg(r.id)}</span><span class="txt"><b>${r.nom}</b><span>${r.res()}</span></span>${CHEV}</button>`).join("")}</div></section>`).join("")}
+      <p class="pied">frisquet.local · version 0.1.0 · en marche depuis 3 j 4 h</p></div>`,
+
+    regulation: () => `${entete("Régulation", "CFG-01")}<div class="defile">
+      <div class="carte"><h3>Garde-fou</h3>
+        ${ligne("Consigne de repli", "envoyée quand plus aucun tado ne répond", pas("repli"))}
+        ${ligne("Pièce muette après", "sans remontée, la pièce est ignorée", pas("muette"))}</div>
+      <div class="carte"><h3>Modes</h3>
+        ${ligne("Hors gel", "pièce la plus froide maintenue à", pas("horsGel"))}
+        ${ligne("Durée du boost", "puis retour au mode précédent", pas("boost"))}</div>
+      <div class="carte"><h3>Ambiance envoyée</h3>
+        ${ligne("Retard minimal", "pièce au-dessus de sa consigne", pas("defMin"))}
+        ${ligne("Retard maximal", "au-delà, l'ambiance réelle est envoyée", pas("defMax"))}</div>
+      <p class="aide">Ambiance envoyée = consigne − retard de la pièce cible, retard borné entre ces deux valeurs (REG-03).</p>
+      <button type="button" class="btn sec plein" data-a="defauts">Revenir aux valeurs par défaut</button></div>`,
+
+    pieces: () => `${entete("Pièces Matter", "CFG-05")}<div class="defile">
+      <button type="button" class="btn prim plein" data-a="appairer">${svg("plus")}Appairer un tado X</button>
+      <div class="carte"><h3>${S.pieces.length} thermostats · calcul</h3>
+        ${S.pieces.map((p, i) => `<div class="ligne piece ${p.exclue ? "exclue" : ""}"><div class="lib" data-a="piece" data-v="${i}"><b>${p.nom}${p.cible && !p.exclue ? '<span class="tag cible">cible</span>' : ""}${p.muette ? '<span class="tag muette">muette</span>' : ""}${p.exclue ? '<span class="tag exclue">exclue</span>' : ""}</b>
+          <span>${p.muette ? `<span style="color:var(--warn)">${p.age}</span>` : `<span class="num">${fr(p.t)} °C</span> · ${p.h} % · ${p.age}`}</span></div>${bascule("exclure", i, !p.exclue, "Prise en compte dans le calcul")}</div>`).join("")}</div>
+      <p class="aide">Interrupteur : pièce <b>prise en compte</b> dans le calcul. Une pièce exclue reste affichée et historisée ; toutes exclues = garde-fou. Toucher un nom pour le détail, le renommer ou retirer le thermostat.</p></div>`,
+
+    exterieur: () => `${entete("Extérieur", "CFG-03")}<div class="defile">
+      <div class="carte">
+        ${ligne("Météo Open-Meteo", "température, temps et prévision, toutes les 15 min", bascule("meteo", "", S.meteo, "Activer Open-Meteo"))}</div>
+      ${S.meteo ? `<div class="carte"><h3>Emplacement</h3>
+        <div class="recherche"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="m16 16 4.5 4.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+          <input id="adresse" type="search" autocomplete="off" placeholder="Rechercher une adresse ou une commune"></div>
+        <div class="resultats" id="resultats"></div>
+        ${ligne("Lieu retenu", "", `<span class="val">${S.lieu}</span>`)}
+        ${ligne("Latitude", "nord", `<button type="button" class="champ num" data-a="clavier" data-v="lat">${S.lat}</button>`)}
+        ${ligne("Longitude", "", `<div class="coord"><div class="segment"><button type="button" data-a="ouest" data-v="0" aria-pressed="${!S.ouest}">E</button><button type="button" data-a="ouest" data-v="1" aria-pressed="${S.ouest}">O</button></div><button type="button" class="champ num" data-a="clavier" data-v="lon">${S.lon}</button></div>`)}</div>
+      <div class="carte">${ligne("Dernière lecture", "il y a 4 min · prochaine dans 11 min", `<span class="val"><span class="point"></span><span class="num">7,9 °C</span> · éclaircies</span>`)}</div>
+      <p class="aide">Choisir une adresse remplit les coordonnées, arrondies à <b>2 décimales</b> (≈ 1 km) ; on peut aussi les saisir à la main. L'adresse tapée part seulement vers la recherche (Base Adresse Nationale) et n'est pas gardée ; ensuite seules les coordonnées arrondies sortent du réseau, vers Open-Meteo.</p>`
+      : `<p class="aide">Désactivé : la météo et la prévision disparaissent de l'accueil, l'historique extérieur s'arrête. Rien ne sort du réseau local.</p>`}</div>`,
+
+    ecran: () => `${entete("Écran", "CFG-02")}<div class="defile">
+      <div class="carte">${ligne("Mise en veille après", "sans toucher ni présence, à toute heure", pas("veille"))}</div>
+      <div class="carte"><h3>Présence</h3>
+        ${ligne("Réveil à l'approche", S.capteur ? "l'écran s'allume quand quelqu'un s'approche" : "aucun capteur de présence branché", S.capteur ? bascule("presence", "", S.presence, "Réveil à l'approche") : `<span class="val mute">indisponible</span>`)}
+        ${S.capteur && S.presence ? ligne("Portée", "au-delà, un passage ne rallume pas l'écran", pas("portee")) : ""}
+        ${S.capteur ? ligne("Capteur", "radar LD2410C sur GPIO", `<span class="val"><span class="point"></span>présence à <span class="num">1,2 m</span></span>`) : ""}</div>
+      <p class="aide">Un tap rallume l'écran <b>sans déclencher d'action</b>. Avec le capteur, l'écran reste allumé tant que quelqu'un est devant, puis se rendort après le délai de veille. Sur alerte (garde-fou, lien perdu), il se rallume seul et son rétroéclairage <b>pulse lentement</b> jusqu'à un tap ou la fin de l'alerte (IHM-06b).</p></div>`,
+
+    code: () => `${entete("Code d'accès", "CFG-06")}<div class="defile">
+      <div class="carte">${ligne("Code actuel", `modifié le ${S.codeDate}`, `<span class="val num">${"•".repeat(S.codeLong)}</span>`)}
+        ${ligne("Protection", "5 codes faux → attente d'1 min, tentatives au journal", `<span class="val mute">dernier faux : 27 nov.</span>`)}</div>
+      ${S.vu === "coffret"
+        ? `<button type="button" class="btn prim plein" data-a="changerCode">Changer le code</button>
+           <p class="aide">Le code protège les actions faites <b>depuis un navigateur du réseau</b> (mode, boost, réglages, exclusion). L'écran du coffret n'en a pas besoin, sauf pour exporter ou importer une sauvegarde. Saisi une fois par appareil, mémorisé 90 jours.</p>`
+        : `<div class="encart">${svg("code").replace('aria-hidden', 'style="width:22px;height:22px;vertical-align:-5px;margin-right:8px;color:var(--muted)" aria-hidden')}Le code se change <b>uniquement depuis l'écran du coffret</b>.</div>`}</div>`,
+
+    reseau: () => { const R = S.brouillon || S.reseau, fixe = R.mode === "fixe", mod = k => S.brouillon && S.brouillon[k] !== S.reseau[k] ? "modifie" : "";
+      const champIp = k => fixe ? `<button type="button" class="champ num ${mod(k)}" data-a="clavier" data-v="${k}">${R[k]}</button>` : `<span class="val mute num">${R[k]}</span>`;
+      const F = FUSEAUX[S.fuseau], maint = new Date();
+      return `${entete("Réseau", "CFG-04")}<div class="defile">
+      <div class="carte"><h3>Adresse du coffret</h3>
+        ${ligne("Attribution", fixe ? "adresse choisie ici" : "donnée par le routeur", `<div class="segment"><button type="button" data-a="ipmode" data-v="dhcp" aria-pressed="${!fixe}">DHCP</button><button type="button" data-a="ipmode" data-v="fixe" aria-pressed="${fixe}">IP fixe</button></div>`)}
+        ${ligne("Adresse", "", champIp("adresse"))}${ligne("Masque", "", champIp("masque"))}${ligne("Passerelle", "", champIp("passerelle"))}${ligne("DNS", "", champIp("dns"))}
+        ${ligne("Nom d'hôte", "", `<button type="button" class="champ" data-a="texte">${R.hote}<span style="color:var(--muted)">.local</span></button>`)}
+        ${ligne("Interface", "Ethernet 1 Gb/s · PoE", `<span class="val mute num">2c:cf:67:4a:91:0e</span>`)}</div>
+      <div class="boutons"><button type="button" class="btn sec" data-a="annulerReseau" ${S.brouillon ? "" : "disabled"}>Annuler</button><button type="button" class="btn prim" data-a="appliquerReseau" ${S.brouillon && JSON.stringify(S.brouillon) !== JSON.stringify(S.reseau) ? "" : "disabled"}>Appliquer</button></div>
+      <p class="aide">Un changement d'adresse ou de nom est <b>annulé automatiquement</b> s'il n'est pas confirmé depuis la nouvelle adresse sous 2 min.</p>
+      <div class="carte"><h3>Heure</h3>
+        ${ligne("Heure du coffret", maint.toLocaleDateString("fr-FR", { weekday: "short", day: "numeric", month: "short" }), `<span class="val num">${maint.toLocaleTimeString("fr-FR")}</span>`)}
+        ${ligne("Fuseau horaire", `${F.ecart} · heure d'été automatique`, `<button type="button" class="champ" data-a="fuseau">${F.nom}</button>`)}
+        ${ligne("Serveur NTP", `<span class="point"></span>synchronisée il y a 3 min`, `<button type="button" class="champ" data-a="texte">${R.ntp}</button>`)}</div>
+      <p class="aide">Fuseau et NTP sont appliqués tout de suite (pas de risque de perdre l'accès).</p></div>`; },
+
+    stockage: () => { const sd = S.support === "sd";
+      const carteSd = `<div class="support"><div class="haut">${svg("sd")}<b>microSD 32 Go${sd ? '<span class="tag actuel">actuel</span>' : ""}</b><span>18,2 Go libres</span></div>
+        <div class="jauge-h"><i style="width:42%;background:var(--ext)"></i><i style="width:${sd ? 1.5 : .3}%;background:var(--set)"></i></div>
+        <div class="det"><span>système ${sd ? "+ données 412 Mo" : S.ancienne ? "+ ancienne copie 412 Mo" : ""}</span><span>43 % utilisés</span></div></div>`;
+      const carteSsd = S.ssd === "absent"
+        ? `<div class="support absent"><div class="haut">${svg("nvme")}<b>SSD NVMe</b><span>non détecté</span></div><div class="det"><span>aucun SSD sur le HAT M.2</span></div></div>`
+        : `<div class="support"><div class="haut">${svg("nvme")}<b>SSD NVMe 256 Go${!sd ? '<span class="tag actuel">actuel</span>' : ""}</b><span>${S.ssd === "vierge" ? "vierge" : !sd ? "237 Go libres" : "238 Go libres"}</span></div>
+          <div class="jauge-h"><i style="width:${!sd ? .5 : 0}%;background:var(--set)"></i></div>
+          <div class="det"><span>${S.ssd === "vierge" ? "à préparer avant usage" : !sd ? "données 412 Mo" : "prêt, ext4"}</span><span>${!sd ? "1 % utilisé" : ""}</span></div></div>`;
+      let action = "";
+      if (S.ssd === "vierge") action = `<button type="button" class="btn sec plein" data-a="formater">Préparer le SSD (formatage)</button>`;
+      else if (S.ssd === "pret" && sd) action = `<button type="button" class="btn prim plein" data-a="migrer">Déplacer les données sur le SSD</button>`;
+      if (!sd && S.ancienne) action = `<div class="encart">L'ancienne copie est gardée sur la microSD pour un retour arrière.</div><div class="boutons"><button type="button" class="btn sec" data-a="retourSd">Revenir à la microSD</button><button type="button" class="btn prim" data-a="garderSsd">Garder le SSD</button></div>`;
+      return `${entete("Stockage", "CFG-09")}<div class="defile">
+      <div class="carte"><h3>Support des données</h3>${carteSd}${carteSsd}</div>
+      ${action}
+      <p class="aide">Données de la passerelle : <b>412 Mo</b> (historique 380 Mo, journal 28 Mo, réglages). Le système reste sur la microSD. Si le support choisi manque au démarrage, repli sur la microSD avec alerte.</p></div>`; },
+
+    sauvegarde: () => { const usb = S.vu === "coffret", sansCle = usb && !S.usb;
+      return `${entete("Sauvegarde", "CFG-07")}<div class="defile">
+      ${usb ? `<div class="carte">${ligne("Clé USB", S.usb ? "branchée sur le Pi" : "brancher une clé sur un port USB du Pi", S.usb ? `<span class="val"><span class="point"></span>KINGSTON 16 Go · <span class="num">14,2</span> Go libres</span>` : `<span class="val mute"><span class="point off"></span>aucune clé</span>`)}</div>` : ""}
+      <div class="carte"><h3>Exporter</h3>
+        ${ligne("Sans historique", S.sansHisto ? "archive légère : réglages et appairages, ≈ 1 Mo" : "réglages, appairages et historique, ≈ 48 Mo", bascule("sansHisto", "", S.sansHisto, "Exporter sans historique"))}
+        ${ligne("Dernier export", "", `<span class="val mute">${S.dernierExport}</span>`)}</div>
+      <button type="button" class="btn prim plein" data-a="exporter" ${sansCle ? "disabled" : ""}>${svg("sauvegarde")}${usb ? "Exporter sur la clé USB" : "Télécharger l'archive"}</button>
+      <div class="carte"><h3>Importer</h3>
+        ${ligne(usb ? "Archive sur la clé USB" : "Archive depuis cet appareil", "vérifiée avant, puis redémarrage de l'app", "")}</div>
+      <button type="button" class="btn sec plein" data-a="importer" ${sansCle ? "disabled" : ""}>${svg("importer")}${usb ? "Importer depuis la clé USB" : "Envoyer une archive…"}</button>
+      ${S.precedent ? `<div class="carte">${ligne("État avant l'import", S.precedent, `<button type="button" class="btn danger" data-a="revenir">Revenir</button>`)}</div>` : ""}
+      <p class="aide">${usb ? "Sur l'écran du coffret, l'archive passe par une <b>clé USB</b>. Depuis un navigateur du réseau, elle se télécharge et s'envoie directement." : "Depuis ce navigateur, l'archive se <b>télécharge</b> et s'<b>envoie</b> directement. Sur l'écran du coffret, elle passe par une clé USB."} Elle contient les <b>clés du réseau Matter</b> : code demandé même sur le coffret, jamais dans git. Aucune sauvegarde automatique.</p></div>`; },
+  };
+
+  // recherche d'adresse simulée (en vrai : api-adresse.data.gouv.fr, Base Adresse Nationale)
+  const ADRESSES = [
+    { nom: "8 Rue de Rivoli", lieu: "75004 Paris", lat: 48.8556, lon: 2.3592 },
+    { nom: "Rue de Rivoli", lieu: "75001 Paris", lat: 48.8607, lon: 2.3412 },
+    { nom: "Rue de la République", lieu: "69002 Lyon", lat: 45.7620, lon: 4.8357 },
+    { nom: "Place Bellecour", lieu: "69002 Lyon", lat: 45.7578, lon: 4.8320 },
+    { nom: "Quai des Chartrons", lieu: "33000 Bordeaux", lat: 44.8530, lon: -0.5700 },
+    { nom: "Rue de la Monnaie", lieu: "35000 Rennes", lat: 48.1115, lon: -1.6800 },
+    { nom: "Grand Place", lieu: "59800 Lille", lat: 50.6372, lon: 3.0633 },
+    { nom: "Nantes", lieu: "commune, 44000", lat: 47.2184, lon: -1.5536 },
+    { nom: "Toulouse", lieu: "commune, 31000", lat: 43.6045, lon: 1.4440 },
+    { nom: "Strasbourg", lieu: "commune, 67000", lat: 48.5734, lon: 7.7521 },
+    { nom: "Marseille", lieu: "commune, 13001", lat: 43.2965, lon: 5.3698 },
+  ];
+  const sansAccent = t => t.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+  document.addEventListener("input", e => {
+    if (e.target.id !== "adresse") return;
+    const q = sansAccent(e.target.value.trim()), out = $("resultats");
+    if (q.length < 3) { out.innerHTML = ""; return; }
+    const r = ADRESSES.map((a, i) => ({ ...a, i })).filter(a => q.split(/\s+/).every(m => sansAccent(a.nom + " " + a.lieu).includes(m))).slice(0, 4);
+    out.innerHTML = r.length ? r.map(a => `<button type="button" data-a="lieu" data-v="${a.i}"><b>${a.nom}</b><span>${a.lieu} · ${fr(Math.abs(a.lat), 2)} N, ${fr(Math.abs(a.lon), 2)} ${a.lon < 0 ? "O" : "E"}</span></button>`).join("") : "<p>Aucune adresse trouvée.</p>";
+  });
+
+  const FUSEAUX = [
+    { nom: "Europe/Paris", ecart: "UTC+1, été UTC+2" }, { nom: "Europe/Brussels", ecart: "UTC+1, été UTC+2" },
+    { nom: "Europe/Luxembourg", ecart: "UTC+1, été UTC+2" }, { nom: "Europe/Zurich", ecart: "UTC+1, été UTC+2" },
+    { nom: "Europe/London", ecart: "UTC+0, été UTC+1" }, { nom: "Europe/Lisbon", ecart: "UTC+0, été UTC+1" },
+    { nom: "UTC", ecart: "UTC+0, sans heure d'été" },
+  ];
+
+  // ---- rendu
+  const vue = $("vue");
+  function rendre(garderDefilement) {
+    const ancien = vue.querySelector(".defile")?.scrollTop || 0;
+    vue.innerHTML = PAGES[S.page]();
+    if (garderDefilement) { const d = vue.querySelector(".defile"); if (d) d.scrollTop = ancien; }
+  }
+  let tt;
+  function toast(txt, warn) { const t = $("toast"); t.className = "toast vu" + (warn ? " warn" : ""); t.innerHTML = `<i></i>${txt}`; clearTimeout(tt); tt = setTimeout(() => t.className = "toast", 2200); }
+  const voile = $("voile"), feuille = $("feuille");
+  function ouvrirFeuille(html) { feuille.innerHTML = `<span class="poignee"></span>${html}`; voile.hidden = false; }
+  function fermer() { voile.hidden = true; clavierCtx = null; clearInterval(minuteur); $("n-confirme").disabled = true; }
+  voile.addEventListener("click", e => { if (e.target === voile && !bloque) fermer(); });
+  let bloque = false;   // feuille non fermable (progression, compte à rebours)
+
+  // ---- pavé numérique
+  let clavierCtx = null;
+  function pave(extra) {
+    const t = ["1","2","3","4","5","6","7","8","9", extra || "", "0", "⌫"];
+    return `<div class="pave">${t.map(k => k === "⌫" ? `<button type="button" data-a="touche" data-v="⌫" aria-label="Effacer">${svg("efface")}</button>` : `<button type="button" class="${k ? "" : "vide"}" data-a="touche" data-v="${k}">${k}</button>`).join("")}</div>`;
+  }
+  function clavier(ctx) {   // { titre, texte, extra, max, valeur, format, masque, ok(v), okLib }
+    clavierCtx = { valeur: "", ...ctx };
+    ouvrirFeuille(`<h2>${ctx.titre}</h2>${ctx.texte ? `<p>${ctx.texte}</p>` : ""}<div class="affiche num" id="affiche"></div>${pave(ctx.extra)}
+      <div class="boutons"><button type="button" class="btn sec" data-a="fermer">Annuler</button><button type="button" class="btn prim" id="ok" data-a="valider">${ctx.okLib || "Valider"}</button></div>`);
+    majAffiche();
+  }
+  function majAffiche(erreur) {
+    const c = clavierCtx, a = $("affiche"); if (!a) return;
+    const v = c.valeur;
+    a.className = "affiche num" + (erreur ? " erreur" : "");
+    a.innerHTML = erreur ? erreur : v ? (c.masque ? "•".repeat(v.length) : c.format ? c.format(v) : v) : `<span class="vide">${c.vide || "—"}</span>`;
+    $("ok").disabled = !(c.valide ? c.valide(v) : v.length > 0);
+  }
+
+  // ---- actions
+  const A = {
+    ouvrir: v => { S.page = v; fermer(); rendre(); },
+    fermer: () => fermer(),
+    pas: v => { const [k, s] = v.split(":"), p = PAS[k]; S[k] = Math.min(Math.max(Math.round((S[k] + p.step * s) * 10) / 10, p.min), p.max); rendre(true); toast("Enregistré"); },
+    defauts: () => { Object.assign(S, DEFAUTS); rendre(true); toast("Valeurs par défaut rétablies"); },
+    ouest: v => { S.ouest = v === "1"; S.lieu = "saisie manuelle"; rendre(true); toast("Enregistré"); },
+    lieu: v => { const r = ADRESSES[v], ar = x => fr(Math.round(Math.abs(x) * 100) / 100, 2);
+      S.lat = ar(r.lat); S.lon = ar(r.lon); S.ouest = r.lon < 0; S.lieu = `${r.nom}, ${r.lieu}`.replace(", commune", ""); rendre(true); toast("Coordonnées mises à jour"); },
+    meteo: () => { S.meteo = !S.meteo; rendre(true); toast(S.meteo ? "Open-Meteo activé" : "Open-Meteo désactivé"); },
+    presence: () => { S.presence = !S.presence; rendre(true); toast(S.presence ? "Réveil à l'approche activé" : "Réveil à l'approche désactivé"); },
+    sansHisto: () => { S.sansHisto = !S.sansHisto; rendre(true); },
+    exclure: v => { const p = S.pieces[v]; p.exclue = !p.exclue; rendre(true); toast(`${p.nom} ${p.exclue ? "exclue du calcul" : "prise en compte"}`); if (!voile.hidden) A.piece(v); },
+    texte: () => toast("Clavier visuel du système (hypothèse)", true),
+
+    clavier: k => {
+      if (k === "lat" || k === "lon") return clavier({ titre: k === "lat" ? "Latitude" : "Longitude", texte: "Degrés décimaux, arrondis à 2 décimales." + (k === "lon" ? " Est ou ouest se choisit à côté du champ." : ""), extra: ",", max: 6, valeur: "",
+        vide: S[k], valide: v => /^\d{1,3}(,\d{1,2})?$/.test(v), ok: v => { S[k] = v.includes(",") ? v.replace(/,(\d)$/, ",$10") : v + ",00"; S.lieu = "saisie manuelle"; rendre(true); toast("Enregistré"); } });
+      clavier({ titre: { adresse: "Adresse IP", masque: "Masque", passerelle: "Passerelle", dns: "DNS" }[k], extra: ".", max: 15, vide: S.brouillon[k],
+        valide: v => /^(\d{1,3})(\.\d{1,3}){3}$/.test(v) && v.split(".").every(n => +n <= 255), ok: v => { S.brouillon[k] = v; rendre(true); } });
+    },
+    touche: k => {
+      const c = clavierCtx; if (!c) return;
+      if (k === "⌫") c.valeur = c.valeur.slice(0, -1);
+      else if (c.valeur.length < c.max) c.valeur += k;
+      majAffiche();
+    },
+    valider: () => { const c = clavierCtx; if (!c) return; const r = c.ok(c.valeur); if (r !== false && clavierCtx === c) fermer(); },
+
+    // code d'accès : nouveau puis confirmation
+    changerCode: () => clavier({ titre: "Nouveau code", texte: "4 à 6 chiffres.", max: 6, masque: true, valide: v => v.length >= 4, okLib: "Suivant",
+      ok: v1 => { clavier({ titre: "Confirmer le code", texte: "Saisir à nouveau le nouveau code.", max: 6, masque: true, valide: v => v.length >= 4,
+        ok: v2 => { if (v2 !== v1) { clavierCtx.valeur = ""; majAffiche("Les codes diffèrent"); return false; }
+          S.codeLong = v1.length; S.codeDate = "29 nov. 2026"; rendre(); toast("Code changé"); } }); return false; } }),
+
+    // réseau
+    ipmode: v => { S.brouillon = S.brouillon || { ...S.reseau }; S.brouillon.mode = v; if (v === "fixe" && S.reseau.mode === "dhcp" && S.brouillon.adresse === S.reseau.adresse) S.brouillon.adresse = "192.168.1.50"; rendre(true); },
+    annulerReseau: () => { S.brouillon = null; rendre(true); },
+    appliquerReseau: () => {
+      const nv = S.brouillon; let reste = 120; bloque = true;
+      ouvrirFeuille(`<h2>Confirmer la nouvelle adresse</h2>
+        <p>Le coffret est passé sur <b class="num">${nv.adresse}</b>. Depuis un téléphone ou le Mac, ouvrir <b>http://${nv.adresse}:8080</b> et toucher <b>Confirmer</b>.</p>
+        <div class="compte num" id="compte">2:00</div><div class="progres"><i id="barre" style="width:100%"></i></div>
+        <p>Sans confirmation, <b>retour automatique</b> à l'ancienne configuration (${S.reseau.mode === "dhcp" ? "DHCP" : S.reseau.adresse}).</p>
+        <button type="button" class="btn sec plein" data-a="rollback">Revenir tout de suite</button>`);
+      $("n-confirme").disabled = false;
+      minuteur = setInterval(() => { reste--; $("compte").textContent = `${Math.floor(reste / 60)}:${String(reste % 60).padStart(2, "0")}`; $("barre").style.width = reste / 120 * 100 + "%"; if (reste <= 0) A.rollback("délai"); }, 1000);
+    },
+    fuseau: () => ouvrirFeuille(`<h2>Fuseau horaire</h2><div class="resultats choixf">${FUSEAUX.map((f, i) => `<button type="button" data-a="fuseauOk" data-v="${i}" aria-pressed="${i === S.fuseau}"><b>${f.nom}</b><span>${f.ecart}</span></button>`).join("")}</div>
+      <button type="button" class="btn sec plein" data-a="fermer">Annuler</button>`),
+    fuseauOk: v => { S.fuseau = +v; fermer(); rendre(true); toast(`Fuseau ${FUSEAUX[v].nom}`); },
+    rollback: raison => { bloque = false; fermer(); S.brouillon = null; rendre(); toast(raison === "délai" ? "Pas de confirmation : ancienne adresse rétablie" : "Ancienne configuration rétablie", true); },
+
+    // pièces
+    piece: v => { const p = S.pieces[v];
+      ouvrirFeuille(`<h2>${p.nom}</h2>
+        <div class="verifs"><div>Nœud Matter<b class="num">${p.n}</b></div><div>Dernière remontée<b>${p.age}</b></div><div>Température · humidité<b class="num">${fr(p.t)} °C · ${p.h} %</b></div><div>Pile<b>${p.muette ? "inconnue" : "correcte"}</b></div></div>
+        <div class="ligne" style="border-top:1px solid var(--line)"><div class="lib"><b>Nom de la pièce</b><span>affiché sur l'accueil et l'historique</span></div><button type="button" class="champ" data-a="texte">${p.nom}</button></div>
+        <div class="ligne" style="border-top:1px solid var(--line)"><div class="lib"><b>Prise en compte</b><span>dans le calcul de la pièce cible</span></div>${bascule("exclure", v, !p.exclue, "Prise en compte")}</div>
+        <div class="boutons"><button type="button" class="btn danger" data-a="retirer" data-v="${v}">Retirer ce tado</button><button type="button" class="btn sec" data-a="fermer">Fermer</button></div>`); },
+    retirer: v => { const p = S.pieces[v];
+      ouvrirFeuille(`<h2>Retirer ${p.nom} ?</h2>
+        <p>Le thermostat quitte la passerelle et n'est plus lu. Il reste dans Apple Maison et l'app tado. Son <b>historique est conservé</b>.</p>
+        <div class="boutons"><button type="button" class="btn sec" data-a="piece" data-v="${v}">Annuler</button><button type="button" class="btn danger" data-a="retirerOk" data-v="${v}">Retirer</button></div>`); },
+    retirerOk: v => { const nom = S.pieces[v].nom; S.pieces.splice(v, 1); fermer(); rendre(true); toast(`${nom} retiré`); },
+    appairer: () => clavier({ titre: "Appairer un tado X",
+      texte: "Dans l'app tado : <b>Maison › le thermostat › Réglages › Activer le mode d'appairage</b>, puis saisir le code d'appairage à 11 chiffres.",
+      max: 11, vide: "0000-000-0000", format: v => v.replace(/^(\d{4})(\d{1,3})?(\d{1,4})?$/, (m, a, b, c) => [a, b, c].filter(Boolean).join("-")), valide: v => v.length === 11, okLib: "Appairer",
+      ok: () => { mise(); return false; } }),
+
+    // stockage
+    formater: () => ouvrirFeuille(`<h2>Préparer le SSD ?</h2><p>Le SSD NVMe 256 Go est <b>formaté</b> (ext4) : tout son contenu est effacé. Il est vierge, rien à perdre. Les données restent sur la microSD.</p>
+      <div class="boutons"><button type="button" class="btn sec" data-a="fermer">Annuler</button><button type="button" class="btn danger" data-a="formaterOk">Formater</button></div>`),
+    formaterOk: () => deroule("Préparation du SSD", [["Formatage ext4", 1200], ["Montage", 600]], () => { S.ssd = "pret"; rendre(); toast("SSD prêt"); }),
+    migrer: () => ouvrirFeuille(`<h2>Déplacer les données sur le SSD ?</h2>
+      <ol><li>Copie de <b>412 Mo</b> pendant que tout continue de tourner.</li><li>Courte pause des écritures pour finir la copie.</li><li>Vérification d'intégrité de la base.</li><li>Bascule sur le SSD.</li></ol>
+      <p>L'ancienne copie reste sur la microSD jusqu'à ta confirmation. En cas d'échec, rien ne change.</p>
+      <div class="boutons"><button type="button" class="btn sec" data-a="fermer">Annuler</button><button type="button" class="btn prim" data-a="migrerOk">Déplacer</button></div>`),
+    migrerOk: () => migration(),
+    garderSsd: () => { S.ancienne = false; rendre(); toast("Ancienne copie supprimée de la microSD"); },
+    retourSd: () => { S.support = "sd"; S.ancienne = false; rendre(); toast("Données revenues sur la microSD"); },
+
+    // sauvegarde
+    exporter: () => code("Exporter", () => deroule("Export", [["Lecture de la base", 900], ["Clés Matter et réglages", 500], [S.vu === "coffret" ? "Écriture sur la clé USB" : "Préparation du téléchargement", 900]], () => {
+      S.dernierExport = "aujourd'hui 14:32"; rendre(); toast(S.vu === "coffret" ? "frisquet-2026-11-29.tar.gz copié sur la clé USB" : "frisquet-2026-11-29.tar.gz téléchargé"); })),
+    importer: () => code("Importer", () => S.vu === "coffret"
+      ? ouvrirFeuille(`<h2>Archives sur la clé USB</h2><div class="resultats choixf">
+          <button type="button" data-a="verifier" data-v="frisquet-2026-11-12.tar.gz"><b>frisquet-2026-11-12.tar.gz</b><span>12 nov. 2026 18:40 · 47 Mo · avec historique</span></button>
+          <button type="button" data-a="verifier" data-v="frisquet-2026-10-03.tar.gz"><b>frisquet-2026-10-03.tar.gz</b><span>3 oct. 2026 09:12 · 1 Mo · sans historique</span></button></div>
+          <button type="button" class="btn sec plein" data-a="fermer">Annuler</button>`)
+      : deroule("Envoi de l'archive", [["frisquet-2026-11-12.tar.gz · 47 Mo", 1300], ["Vérification", 700]], () => A.verifier("frisquet-2026-11-12.tar.gz"))),
+    verifier: f => ouvrirFeuille(`<h2>Archive vérifiée</h2>
+      <div class="verifs"><div class="ok">Fichier<b>${f}</b></div><div class="ok">Format et version<b>v1 · app 0.1.0</b></div><div class="ok">Contenu<b>réglages, 7 tado${f.includes("10-03") ? "" : ", historique"}</b></div></div>
+      <div class="encart alerte">Remplace <b>tout l'état actuel</b> (réglages, appairages${f.includes("10-03") ? "" : ", historique"}), puis redémarre l'app (≈ 20 s). L'état actuel est gardé pour revenir en arrière.</div>
+      <div class="boutons"><button type="button" class="btn sec" data-a="fermer">Annuler</button><button type="button" class="btn danger" data-a="importerOk">Remplacer et redémarrer</button></div>`),
+    importerOk: () => deroule("Import", [["Sauvegarde de l'état actuel", 700], ["Remplacement", 900], ["Redémarrage de l'app", 1400]], () => { S.precedent = "gardé depuis le 29 nov. 14:32"; rendre(); toast("Archive importée"); }),
+    revenir: () => ouvrirFeuille(`<h2>Revenir à l'état d'avant l'import ?</h2><p>Réglages, appairages et historique d'avant l'import sont restaurés, puis l'app redémarre.</p>
+      <div class="boutons"><button type="button" class="btn sec" data-a="fermer">Annuler</button><button type="button" class="btn danger" data-a="revenirOk">Revenir</button></div>`),
+    revenirOk: () => deroule("Retour arrière", [["Restauration", 900], ["Redémarrage de l'app", 1200]], () => { S.precedent = null; rendre(); toast("État d'avant l'import restauré"); }),
+  };
+  let minuteur;
+
+  function code(quoi, suite) {
+    clavier({ titre: `${quoi} : code d'accès`, texte: "L'archive contient les clés du réseau Matter : le code est demandé même ici.", max: 6, masque: true, valide: v => v.length >= 4, okLib: "Continuer",
+      ok: () => { suite(); return false; } });
+  }
+  // déroulé d'étapes animées dans une feuille non fermable
+  function deroule(titre, etapes, fin, extraFin) {
+    bloque = true;
+    ouvrirFeuille(`<h2>${titre}</h2><div class="etapes">${etapes.map(([e], i) => `<div class="etape" id="et${i}"><span class="rond"></span>${e}</div>`).join("")}</div>`);
+    let i = 0;
+    const suivante = () => {
+      if (i > 0) $("et" + (i - 1)).className = "etape fait";
+      if (i === etapes.length) { setTimeout(() => { bloque = false; fermer(); fin(); }, 500); return; }
+      $("et" + i).className = "etape encours"; setTimeout(suivante, etapes[i++][1]);
+    };
+    suivante();
+  }
+  // mise en service d'un tado
+  function mise() {
+    const NOMS = ["Salle de bain", "Entrée", "Chambre 4", "Bureau 2", "Véranda"];
+    deroule("Appairage en cours", [["Recherche du thermostat sur le réseau Thread", 1400], ["Ajout à la passerelle (multi-admin)", 1600], ["Première lecture · 19,6 °C · 54 %", 900]], () => {
+      let choix = NOMS[0];
+      const page = () => ouvrirFeuille(`<h2>Nommer la pièce</h2><p>Thermostat ajouté (nœud ${Math.max(...S.pieces.map(p => p.n), 0) + 1}). Choisir un nom, modifiable plus tard.</p>
+        <div class="chips">${NOMS.map(n => `<button type="button" data-nom="${n}" aria-pressed="${n === choix}">${n}</button>`).join("")}<button type="button" data-a="texte">Autre…</button></div>
+        <button type="button" class="btn prim plein" id="nommer">Terminer</button>`);
+      page();
+      feuille.onclick = e => {
+        const c = e.target.closest("[data-nom]"); if (c) { choix = c.dataset.nom; page(); return; }
+        if (e.target.closest("#nommer")) {
+          feuille.onclick = null;
+          S.pieces.push({ nom: choix, n: Math.max(...S.pieces.map(p => p.n), 0) + 1, t: 19.6, h: 54, age: "à l'instant" });
+          fermer(); rendre(); toast(`${choix} ajoutée`);
+        }
+      };
+    });
+  }
+  // migration vers le SSD, avec barre de progression
+  function migration() {
+    bloque = true;
+    const ph = [["Copie des données", 0, 86], ["Pause des écritures, fin de copie", 86, 93], ["Vérification d'intégrité", 93, 99], ["Bascule sur le SSD", 99, 100]];
+    ouvrirFeuille(`<h2>Déplacement des données</h2><div class="compte num" id="pc" style="font-size:52px">0 %</div><div class="progres"><i id="pb"></i></div>
+      <div class="etapes">${ph.map(([e], i) => `<div class="etape" id="mg${i}"><span class="rond"></span>${e}<small id="mgs${i}"></small></div>`).join("")}</div>
+      <p id="mgtxt">L'app continue de tourner pendant la copie.</p>`);
+    let p = 0, i = 0;
+    const t = setInterval(() => {
+      const [, , fin] = ph[i];
+      p = Math.min(p + (i === 0 ? 1.6 : .5), fin);
+      $("pb").style.width = p + "%"; $("pc").textContent = Math.floor(p) + " %";
+      $("mg" + i).className = "etape encours";
+      if (i === 0) $("mgs0").textContent = `${Math.round(412 * p / 86)} / 412 Mo`;
+      if (S.echec && i === 2 && p >= 96) {
+        clearInterval(t); $("mg2").className = "etape echec";
+        $("mgtxt").outerHTML = `<div class="encart alerte">La vérification d'intégrité a échoué : <b>les données restent sur la microSD</b>, rien n'a changé. Alerte notée au journal.</div><button type="button" class="btn sec plein" id="mgfin">Fermer</button>`;
+        $("mgfin").onclick = () => { bloque = false; fermer(); toast("Migration annulée : données sur la microSD", true); };
+        return;
+      }
+      if (p >= fin) { $("mg" + i).className = "etape fait"; if (++i === ph.length) { clearInterval(t); setTimeout(() => { bloque = false; S.support = "ssd"; S.ancienne = true; fermer(); rendre(); toast("Données sur le SSD"); }, 600); } }
+    }, 60);
+  }
+
+  // délégation des touchers
+  ecran.addEventListener("click", e => {
+    const t = e.target.closest("[data-a]"); if (!t || t.disabled) return;
+    e.preventDefault();
+    A[t.dataset.a](t.dataset.v, t);
+  });
+
+  // ---- colonne de notes
+  document.querySelectorAll("#n-vu button").forEach(b => b.addEventListener("click", () => {
+    S.vu = b.dataset.vu; document.querySelectorAll("#n-vu button").forEach(o => o.setAttribute("aria-pressed", String(o === b))); rendre(true);
+  }));
+  document.querySelectorAll("#n-ssd button").forEach(b => b.addEventListener("click", () => {
+    S.ssd = b.dataset.ssd; if (S.ssd === "absent") { S.support = "sd"; S.ancienne = false; }
+    document.querySelectorAll("#n-ssd button").forEach(o => o.setAttribute("aria-pressed", String(o === b))); rendre(true);
+  }));
+  document.querySelectorAll("#n-capteur button").forEach(b => b.addEventListener("click", () => {
+    S.capteur = b.dataset.c === "1"; document.querySelectorAll("#n-capteur button").forEach(o => o.setAttribute("aria-pressed", String(o === b))); rendre(true);
+  }));
+  document.querySelectorAll("#n-usb button").forEach(b => b.addEventListener("click", () => {
+    S.usb = b.dataset.u === "1"; document.querySelectorAll("#n-usb button").forEach(o => o.setAttribute("aria-pressed", String(o === b))); rendre(true);
+  }));
+  $("n-echec").addEventListener("click", e => { S.echec = !S.echec; e.target.setAttribute("aria-pressed", String(S.echec)); });
+  $("n-confirme").addEventListener("click", () => { if (!S.brouillon) return; bloque = false; S.reseau = { ...S.brouillon }; S.brouillon = null; fermer(); rendre(); toast(`Confirmé depuis ${S.reseau.adresse}`); });
+
+  rendre();
+})();
+</script>
