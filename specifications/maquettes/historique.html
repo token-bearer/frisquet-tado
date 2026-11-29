@@ -1,0 +1,495 @@
+<title>Historique passerelle</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600&family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Maquette de la page Historique (cahier des charges v1, PG-02). Mêmes jetons que accueil.html (validée).
+   L'écran 720 × 1280 est dessiné à taille réelle puis mis à l'échelle ; colonne de notes à côté. */
+:root {
+  --bg: #0d1217;
+  --surface: #151d25;
+  --surface-2: #1b2631;
+  --line: #263340;
+  --fg: #e7eef3;
+  --muted: #8796a3;
+  --dim: #56636f;
+  --heat: #cb7415;        /* chauffe, gaz */
+  --heat-soft: rgba(203, 116, 21, .16);
+  --set: #6fcbd8;         /* consignes */
+  --ext: #9fb0bf;         /* extérieur */
+  --sun: #f5c84c;         /* météo, barre touchée */
+  --ok: #5dc28f;
+  --warn: #e7b54c;
+  --alert: #ff5a4f;
+  --font-display: "Sora", "Inter", system-ui, sans-serif;
+  --font-text: "Inter", system-ui, -apple-system, sans-serif;
+  --font-num: "Inter", system-ui, -apple-system, sans-serif;
+  color-scheme: dark;
+}
+html, body { height: auto; }
+body {
+  background: var(--bg); color: var(--fg); font-family: var(--font-text); margin: 0;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 24px;
+}
+.page { display: flex; gap: 32px; align-items: flex-start; justify-content: center; flex-wrap: wrap; max-width: 1100px; margin: 0 auto; }
+.cadre { position: relative; border-radius: 22px; overflow: hidden; box-shadow: 0 0 0 10px #05080b, 0 0 0 11px #2a3642, 0 30px 60px rgba(0,0,0,.5); flex: 0 0 auto; }
+.ecran { position: absolute; top: 0; left: 0; width: 720px; height: 1280px; box-sizing: border-box; transform-origin: 0 0; background: var(--bg);
+  display: flex; flex-direction: column; padding: 22px 28px 0; gap: 14px; font-size: 22px; }
+.num { font-family: var(--font-num); font-weight: 500; font-variant-numeric: tabular-nums; letter-spacing: -.01em; }
+
+/* --- notes --- */
+.notes { flex: 1 1 300px; min-width: 0; max-width: 380px; display: flex; flex-direction: column; gap: 14px; color: var(--muted); font-size: 14px; line-height: 1.55; }
+.notes h1 { font-family: var(--font-display); font-weight: 600; font-size: 22px; color: var(--fg); margin: 0; text-wrap: balance; }
+.notes h2 { font-size: 13px; letter-spacing: .08em; text-transform: uppercase; color: var(--fg); margin: 8px 0 0; }
+.notes p, .notes ul { margin: 0; }
+.notes ul { padding-left: 18px; }
+.notes b { color: var(--fg); font-weight: 500; }
+.notes .badge { align-self: flex-start; font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: var(--warn); border: 1px solid var(--warn); border-radius: 999px; padding: 3px 10px; }
+
+/* --- barre du haut (identique à l'accueil) --- */
+.barre { display: flex; align-items: center; justify-content: space-between; color: var(--muted); }
+.barre .heure { font-family: var(--font-display); font-size: 30px; color: var(--fg); font-weight: 400; font-variant-numeric: tabular-nums; }
+.etats { display: flex; gap: 8px; }
+.puce { display: inline-flex; align-items: center; gap: 6px; padding: 6px 11px; border-radius: 999px; background: var(--surface); border: 1px solid var(--line); font-size: 14px; color: var(--muted); white-space: nowrap; }
+.puce i { width: 9px; height: 9px; border-radius: 50%; background: var(--ok); display: inline-block; }
+
+/* --- en-tête de page : titre + navigation dans le temps --- */
+.tete { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.nav { flex: 0 0 auto; display: flex; align-items: center; gap: 4px; }
+.nav button { width: 44px; height: 44px; border-radius: 14px; border: 1px solid var(--line); background: var(--surface); color: var(--fg); font: inherit; font-size: 22px; cursor: pointer; display: grid; place-items: center; }
+.nav button:disabled { color: var(--dim); cursor: default; }
+.nav button svg { width: 22px; height: 22px; }
+.nav .quand { width: 172px; text-align: center; font-size: 15px; color: var(--fg); white-space: nowrap; }
+.nav .quand small { display: block; font-size: 12px; color: var(--muted); }
+
+/* --- sélecteurs --- */
+.periodes { flex: 1 1 auto; min-width: 0; display: flex; gap: 2px; background: var(--surface); border-radius: 14px; padding: 4px; }
+.periodes button { flex: 1 1 auto; font: inherit; font-size: 16px; padding: 0 8px; white-space: nowrap; color: var(--muted); background: none; border: 0; border-radius: 10px; min-height: 46px; cursor: pointer; }
+.periodes button[aria-pressed="true"] { background: var(--set); color: #08131a; font-weight: 600; }
+
+/* --- sujets en tuiles, en bas : pièces défilantes à gauche | chaudière et météo fixes à droite --- */
+.sujets { flex: 0 0 auto; display: flex; align-items: stretch; gap: 10px; padding-bottom: 14px; }
+.sujets .pieces { flex: 1 1 auto; min-width: 0; display: flex; gap: 10px; overflow-x: auto; scrollbar-width: none; touch-action: pan-x; margin-left: -28px; padding: 0 24px 0 28px;
+  -webkit-mask-image: linear-gradient(to right, transparent 0, #000 28px, #000 calc(100% - 28px), transparent 100%);
+          mask-image: linear-gradient(to right, transparent 0, #000 28px, #000 calc(100% - 28px), transparent 100%); }
+.sujets .pieces::-webkit-scrollbar { display: none; }
+.sujets .sep { flex: 0 0 1px; background: var(--line); margin: 10px 0; }
+.sujets .fixes { flex: 0 0 auto; display: flex; gap: 10px; }
+.tuile { flex: 0 0 128px; height: 112px; box-sizing: border-box; background: var(--surface); border: 1px solid transparent; border-radius: 14px; padding: 10px 12px 8px;
+  display: flex; flex-direction: column; justify-content: space-between; text-align: left; font: inherit; color: var(--fg); cursor: pointer; }
+.tuile[aria-pressed="true"] { border-color: var(--set); background: var(--surface-2); }
+.tuile .nom { display: flex; align-items: center; gap: 6px; font-size: 15px; color: var(--muted); white-space: nowrap; }
+.tuile[aria-pressed="true"] .nom { color: var(--set); }
+.tuile .nom svg { width: 18px; height: 18px; flex: 0 0 auto; }
+.tuile .val { font-size: 27px; line-height: 1; }
+.tuile .val small { font-size: 15px; color: var(--muted); margin-left: 2px; }
+.tuile .spark { width: 100%; height: 20px; display: block; }
+.tag { font-size: 10px; letter-spacing: .08em; text-transform: uppercase; border-radius: 999px; padding: 1px 6px; border: 1px solid; }
+.tag.cible { color: var(--ok); }
+
+/* --- cartes --- */
+.carte { background: var(--surface); border-radius: 16px; padding: 12px 14px; display: flex; flex-direction: column; gap: 8px; }
+.carte header { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+.carte h2 { margin: 0; font-family: var(--font-display); font-size: 18px; font-weight: 600; }
+.carte header .info { font-size: 14px; color: var(--muted); font-variant-numeric: tabular-nums; text-align: right; }
+.carte header .info b { color: var(--fg); font-weight: 500; }
+.graphe { position: relative; touch-action: pan-y; }
+.graphe svg { width: 100%; display: block; }
+.bulle { position: absolute; top: 0; transform: translateX(-50%); background: #0a0f13; border: 1px solid var(--line); border-radius: 10px; padding: 5px 9px; font-size: 13px; color: var(--muted); white-space: nowrap; pointer-events: none; }
+.bulle b { color: var(--fg); font-weight: 500; font-variant-numeric: tabular-nums; }
+.bulle[hidden] { display: none; }
+.legende { display: flex; gap: 16px; font-size: 13px; color: var(--muted); flex-wrap: wrap; }
+.legende i { display: inline-block; width: 18px; height: 4px; border-radius: 2px; vertical-align: middle; margin-right: 6px; }
+.stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.stats div { background: var(--bg); border-radius: 10px; padding: 8px 10px; display: flex; flex-direction: column; gap: 6px; }
+.stats span { font-size: 12px; color: var(--muted); }
+.stats b { font-size: 19px; }
+.stats b small { font-size: 13px; color: var(--muted); font-weight: 400; margin-left: 2px; }
+.stats .hausse { color: var(--heat); } .stats .baisse { color: var(--ok); }
+
+.defile { flex: 1 1 auto; min-height: 0; overflow-y: auto; scrollbar-width: none; touch-action: pan-y; display: flex; flex-direction: column; gap: 12px; padding-bottom: 14px; }
+.defile::-webkit-scrollbar { display: none; }
+
+/* --- onglets (identiques à l'accueil) --- */
+.onglets { flex: 0 0 auto; display: grid; grid-template-columns: repeat(4, 1fr); margin: 0 -28px; border-top: 1px solid var(--line); background: #0a0f13; }
+.onglets a { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 10px 0 14px; color: var(--muted); text-decoration: none; font-size: 15px; min-height: 64px; box-sizing: border-box; }
+.onglets a svg { width: 26px; height: 26px; }
+.onglets a[aria-current="page"] { color: var(--fg); box-shadow: inset 0 3px 0 var(--set); }
+</style>
+
+<div class="page">
+  <div class="cadre" id="cadre">
+    <div class="ecran" id="ecran">
+      <div class="barre">
+        <span class="heure" id="heure">14:32</span>
+        <div class="etats">
+          <span class="puce"><i></i><span>tado 7/7</span></span>
+          <span class="puce"><i></i><span>Chaudière</span></span>
+          <span class="puce"><i></i><span>Météo</span></span>
+        </div>
+      </div>
+
+      <div class="tete">
+        <div class="periodes" id="periodes">
+          <button type="button" data-p="24h" aria-pressed="true">24 h</button>
+          <button type="button" data-p="7j" aria-pressed="false">7 j</button>
+          <button type="button" data-p="30j" aria-pressed="false">30 j</button>
+          <button type="button" data-p="12m" aria-pressed="false">12 mois</button>
+          <button type="button" data-p="2a" aria-pressed="false">2 ans</button>
+        </div>
+        <div class="nav">
+          <button type="button" id="prec" aria-label="Période précédente"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+          <div class="quand" id="quand"></div>
+          <button type="button" id="suiv" aria-label="Période suivante"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+        </div>
+      </div>
+
+      <div class="defile">
+        <section class="carte">
+          <header><h2 id="t-titre">Chambre 1</h2><span class="info" id="t-info"></span></header>
+          <div class="graphe" id="g-temp"><svg id="svg-temp" viewBox="0 0 636 336" preserveAspectRatio="none"></svg><div class="bulle" id="b-temp" hidden></div></div>
+          <div class="legende" id="l-temp"></div>
+          <div class="stats" id="s-temp"></div>
+        </section>
+
+        <section class="carte">
+          <header><h2>Gaz</h2><span class="info" id="gaz-info"></span></header>
+          <div class="graphe" id="g-gaz"><svg id="svg-gaz" viewBox="0 0 636 260" preserveAspectRatio="none"></svg><div class="bulle" id="b-gaz" hidden></div></div>
+          <div class="legende"><span><i style="background:var(--heat);height:8px"></i>gaz (Connect)</span><span><i style="background:var(--ext)"></i>extérieur moyen</span></div>
+          <div class="stats" id="s-gaz"></div>
+        </section>
+      </div>
+
+      <div class="sujets">
+        <div class="pieces" id="s-pieces"></div>
+        <span class="sep" aria-hidden="true"></span>
+        <div class="fixes" id="s-fixes"></div>
+      </div>
+
+      <nav class="onglets" aria-label="Pages">
+        <a href="accueil.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 3 2 11h3v9h5v-6h4v6h5v-9h3L12 3Z"/></svg>Accueil</a>
+        <a href="#" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M3 3v18h18M7 15l4-5 3 3 5-7"/></svg>Historique</a>
+        <a href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M19.4 13a7.6 7.6 0 0 0 0-2l2.1-1.6-2-3.4-2.5 1a7.4 7.4 0 0 0-1.7-1L15 3.3h-4l-.4 2.7a7.4 7.4 0 0 0-1.7 1l-2.5-1-2 3.4L6.6 11a7.6 7.6 0 0 0 0 2l-2.1 1.6 2 3.4 2.5-1c.5.4 1.1.8 1.7 1l.4 2.7h4l.4-2.7c.6-.2 1.2-.6 1.7-1l2.5 1 2-3.4L19.4 13ZM13 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7Z" transform="translate(-1 0)"/></svg>Réglages</a>
+        <a href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M3 12h4l3-8 4 16 3-8h4"/></svg>Diagnostic</a>
+      </nav>
+    </div>
+  </div>
+
+  <aside class="notes">
+    <span class="badge">Maquette · données simulées</span>
+    <h1>Historique (PG-02)</h1>
+    <p>Même cadre que l'accueil : barre du haut et onglets fixes, le contenu entre les deux défile au doigt si besoin. Données simulées à partir d'un modèle simple (programme tado 20 °C le jour, 17 °C la nuit, saison de chauffe, gaz lié au froid extérieur).</p>
+    <h2>À essayer</h2>
+    <ul>
+      <li><b>Période</b> : 24 h, 7 j, 30 j en détail ; 12 mois et 2 ans en moyennes avec enveloppe min / max (DON-02).</li>
+      <li><b>‹ ›</b> : remonter dans le temps d'une période ; la flèche de droite est grisée sur la période en cours.</li>
+      <li><b>Sujet</b> (tuiles en bas, valeur actuelle et tendance 24 h) : les pièces défilent au doigt à gauche ; <b>Chaudière</b> (ambiance et consigne envoyées, départ chauffage) et <b>Météo</b> (température extérieure) restent fixes à droite, après le séparateur.</li>
+      <li><b>Glisser le doigt sur une courbe</b> ou <b>toucher une barre</b> : valeur au point touché.</li>
+    </ul>
+    <h2>Règles</h2>
+    <ul>
+      <li>Courbe : température (blanc), consigne tado (tirets bleu-vert), chauffe de la chaudière (bande sous la courbe) — mêmes codes que l'accueil.</li>
+      <li>Gaz : barres par heure (24 h), par jour (7 j, 30 j) ou par mois (12 mois, 2 ans), avec la température extérieure moyenne ; total et écart avec la période précédente.</li>
+    </ul>
+  </aside>
+</div>
+
+<script>
+(function () {
+  const fr = (v, d = 1) => v.toFixed(d).replace(".", ",");
+  const PIECES = [
+    { nom: "Bureau", c: 20.0 }, { nom: "Couloir", c: 19.0 }, { nom: "Chambre 1", c: 20.0 }, { nom: "Chambre 2", c: 20.0 },
+    { nom: "Chambre 3", c: 20.0 }, { nom: "Salon", c: 20.0 }, { nom: "Cuisine", c: 19.0 },
+  ];
+  const SUJETS = [...PIECES.map((p, i) => ({ id: "p" + i, nom: p.nom, piece: i })), null, { id: "chaud", nom: "Chaudière" }, { id: "ext", nom: "Météo" }];
+  const PER = {
+    "24h": { duree: 24 * 3600e3, pas: 15 * 60e3, detail: true },
+    "7j":  { duree: 7 * 86400e3, pas: 3600e3, detail: true },
+    "30j": { duree: 30 * 86400e3, pas: 6 * 3600e3, detail: true },
+    "12m": { duree: 365 * 86400e3, pas: 3 * 86400e3, detail: false },
+    "2a":  { duree: 730 * 86400e3, pas: 6 * 86400e3, detail: false },
+  };
+  let periode = "24h", decal = 0, sujet = "p2";
+  const MAINTENANT = Date.now();
+
+  // ---- mise à l'échelle et horloge
+  const cadre = document.getElementById("cadre"), ecran = document.getElementById("ecran");
+  function ajuster() {
+    const dispo = Math.min(document.body.clientWidth - 24, 720);
+    const k = Math.max(Math.min(dispo / 720, (window.innerHeight - 60) / 1280, 1), 0.3);
+    ecran.style.transform = `scale(${k})`; cadre.style.width = 720 * k + "px"; cadre.style.height = 1280 * k + "px";
+  }
+  window.addEventListener("resize", ajuster); ajuster();
+  const h = document.getElementById("heure");
+  const horloge = () => h.textContent = new Date().toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
+  horloge(); setInterval(horloge, 15000);
+
+  // ---- modèle simulé (déterministe) -------------------------------------------------------------
+  const bruit = (x, s) => { const v = Math.sin(x * 12.9898 + s * 78.233) * 43758.5453; return v - Math.floor(v) - .5; };
+  const jourAn = ms => { const d = new Date(ms); return (d - new Date(d.getFullYear(), 0, 0)) / 86400e3; };
+  const aleaJour = ms => { const j = ms / 86400e3, f = j - Math.floor(j); return bruit(Math.floor(j), 3) * (1 - f) + bruit(Math.floor(j) + 1, 3) * f; };   // lissé : pas de saut à minuit
+  const extMoy = ms => 11.5 - 7.5 * Math.cos(2 * Math.PI * (jourAn(ms) - 20) / 365) + 3 * aleaJour(ms);
+  const ext = ms => { const hd = new Date(ms).getHours() + new Date(ms).getMinutes() / 60; return extMoy(ms) + 3 * Math.cos(2 * Math.PI * (hd - 15) / 24); };
+  const saison = ms => extMoy(ms) < 15;
+
+  // simulation au pas de 15 min d'une pièce (ou de la pièce cible pour la chaudière)
+  function simuler(debut, fin, piece) {
+    const c = PIECES[piece].c, Q = 15 * 60e3, pts = [];
+    let t = c - 0.5, ch = false;
+    for (let ms = debut - 2 * 86400e3; ms <= fin; ms += Q) {
+      const hd = new Date(ms).getHours(), e = ext(ms), chauffage = saison(ms);
+      const cons = chauffage ? (hd >= 6 && hd < 22 ? c : 17) : null;
+      ch = chauffage && (ch ? t < cons + 0.1 : t < cons - 0.2);
+      t += (ch ? 0.11 : 0) - (t - e) * 0.0045 + bruit(ms / Q, piece) * 0.03;
+      if (!chauffage) t += (Math.min(Math.max(e + 6, 18), 27) - t) * 0.05;
+      if (ms >= debut) pts.push({ ms, t, cons, ch, e, gaz: (ch ? 0.21 : 0) + ((hd === 7 || hd === 20) ? 0.08 : 0) });
+    }
+    return pts;
+  }
+  // agrégation en seaux de durée « pas » : moyenne, min, max, chauffe, gaz
+  function agreger(pts, debut, pas, n) {
+    const s = Array.from({ length: n }, (_, i) => ({ ms: debut + i * pas, v: [], c: [], e: [], ch: 0, gaz: 0, k: 0 }));
+    for (const p of pts) {
+      const i = Math.min(Math.floor((p.ms - debut) / pas), n - 1);
+      if (i < 0) continue;
+      s[i].v.push(p.t); if (p.cons !== null) s[i].c.push(p.cons); s[i].e.push(p.e); s[i].ch += p.ch ? 1 : 0; s[i].gaz += p.gaz; s[i].k++;
+    }
+    return s.map(b => ({ ms: b.ms, moy: moy(b.v), min: Math.min(...b.v), max: Math.max(...b.v), cons: b.c.length ? moy(b.c) : null, e: moy(b.e), ch: b.k ? b.ch / b.k > .5 : false, chDuree: b.ch * 15, gaz: b.gaz }));
+  }
+  const moy = a => a.reduce((x, y) => x + y, 0) / (a.length || 1);
+  // périodes longues : modèle journalier direct
+  function journalier(debut, n, pas, piece) {
+    return Array.from({ length: n }, (_, i) => {
+      const ms = debut + i * pas, e = extMoy(ms), chauf = e < 15, c = piece === null ? 20 : PIECES[piece].c;
+      const m = chauf ? c - 0.6 + bruit(i, 7) * 0.3 : Math.min(Math.max(e + 7, 19), 26);
+      const jours = pas / 86400e3, chH = chauf ? Math.min(Math.max((16 - e) * 1.1, 1), 20) : 0;
+      return { ms, moy: m, min: m - (chauf ? 1.7 : 2.4), max: m + (chauf ? 0.8 : 2.2), cons: chauf ? c - 1 : null, e, emin: e - 4, emax: e + 4,
+               ch: chauf, chDuree: chH * 60 * jours, gaz: (Math.max(0, 16.5 - e) * 0.72 + 0.55) * jours };
+    });
+  }
+
+  // ---- données de la période affichée
+  function donnees(dec) {
+    const P = PER[periode], fin = MAINTENANT - dec * P.duree, debut = fin - P.duree, n = Math.round(P.duree / P.pas);
+    const piece = sujet.startsWith("p") ? Number(sujet.slice(1)) : 2;   // chaudière : la pièce cible du moment (Chambre 1)
+    let s;
+    if (P.detail) {
+      const pts = simuler(debut, fin, piece);
+      s = periode === "24h" ? pts.filter((_, i) => i % 1 === 0).map(p => ({ ms: p.ms, moy: p.t, min: p.t, max: p.t, cons: p.cons, e: p.e, ch: p.ch, chDuree: p.ch ? 15 : 0, gaz: p.gaz }))
+                            : agreger(pts, debut, P.pas, n);
+    } else s = journalier(debut, n, P.pas, sujet === "ext" ? null : piece);
+    return { debut, fin, s, piece };
+  }
+
+  // seaux de gaz : heure (24 h), jour (7 j, 30 j), mois (12 mois, 2 ans)
+  function seauxGaz(dec) {
+    const P = PER[periode], fin = MAINTENANT - dec * P.duree, debut = fin - P.duree;
+    if (periode === "24h") {
+      const pts = simuler(debut, fin, 2), out = [];
+      for (let i = 0; i < 24; i++) { const sl = pts.filter(p => p.ms >= debut + i * 3600e3 && p.ms < debut + (i + 1) * 3600e3); out.push({ ms: debut + i * 3600e3, gaz: sl.reduce((a, p) => a + p.gaz, 0) * 1.6, e: moy(sl.map(p => p.e)) }); }
+      return out;
+    }
+    if (periode === "7j" || periode === "30j") {
+      const n = periode === "7j" ? 7 : 30;
+      return journalier(debut, n, 86400e3, 2).map(j => ({ ms: j.ms, gaz: j.gaz, e: j.e }));
+    }
+    const n = periode === "12m" ? 12 : 24, out = [];
+    const d0 = new Date(fin); d0.setDate(1); d0.setHours(0, 0, 0, 0);
+    for (let i = n - 1; i >= 0; i--) {
+      const a = new Date(d0); a.setMonth(a.getMonth() - i); const b = new Date(a); b.setMonth(b.getMonth() + 1);
+      const jours = Math.round((b - a) / 86400e3), j = journalier(+a, jours, 86400e3, 2);
+      out.push({ ms: +a, gaz: j.reduce((x, y) => x + y.gaz, 0), e: moy(j.map(y => y.e)), mois: true });
+    }
+    return out;
+  }
+
+  // ---- format des dates
+  const fd = (ms, o) => new Date(ms).toLocaleDateString("fr-FR", o);
+  const fh = ms => new Date(ms).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
+  function libelleQuand(d) {
+    if (periode === "24h") return `${decal === 0 ? "Dernières 24 h" : fd(d.fin, { weekday: "short", day: "numeric", month: "short" })}<small>${fd(d.debut, { day: "numeric", month: "short" })} ${fh(d.debut)} → ${decal === 0 ? "maint." : fh(d.fin)}</small>`;
+    if (periode === "7j" || periode === "30j") return `${decal === 0 ? (periode === "7j" ? "7 derniers jours" : "30 derniers jours") : periode === "7j" ? "Semaine" : "30 jours"}<small>${fd(d.debut, { day: "numeric", month: "short" })} → ${fd(d.fin, { day: "numeric", month: "short" })}</small>`;
+    return `${decal === 0 ? (periode === "12m" ? "12 derniers mois" : "2 dernières années") : periode === "12m" ? "12 mois" : "2 ans"}<small>${fd(d.debut, { month: "short", year: "numeric" })} → ${fd(d.fin, { month: "short", year: "numeric" })}</small>`;
+  }
+  function etiquetteX(ms) {
+    if (periode === "24h") return fh(ms).replace(":00", " h");
+    if (periode === "7j") return fd(ms, { weekday: "short" });
+    if (periode === "30j") return fd(ms, { day: "numeric", month: "short" });
+    return fd(ms, { month: "short" }).replace(".", "");
+  }
+  function quandPoint(ms) {
+    if (periode === "24h") return `${fd(ms, { weekday: "short" })} ${fh(ms)}`;
+    if (periode === "7j") return `${fd(ms, { weekday: "short", day: "numeric" })} ${fh(ms)}`;
+    if (periode === "30j") return `${fd(ms, { day: "numeric", month: "short" })} ${fh(ms)}`;
+    return fd(ms, { day: "numeric", month: "short", year: "numeric" });
+  }
+
+  // ---- graphe principal --------------------------------------------------------------------------
+  const W = 636, H = 336, G = 34, D = 30, HAUT = 8, BAS = H - 34;
+  let courant = null;
+  function tracer() {
+    const d = donnees(decal), s = d.s, n = s.length, P = PER[periode];
+    const estPiece = sujet.startsWith("p"), estChaud = sujet === "chaud", estExt = sujet === "ext";
+    // valeurs selon le sujet
+    const val = q => estExt ? q.e : q.moy;
+    const vmin = q => estExt ? (q.emin ?? q.e) : q.min, vmax = q => estExt ? (q.emax ?? q.e) : q.max;
+    // départ chauffage simulé : selon le retard (détail) ou selon le froid extérieur (moyennes)
+    const dep = q => P.detail ? (q.ch ? 34 + Math.max((q.cons ?? 20) - q.moy, 0) * 7 : 27) : (q.ch ? 28 + Math.max(16 - q.e, 0) * 1.8 : 25);
+    let lo = Math.min(...s.map(vmin)), hi = Math.max(...s.map(vmax));
+    s.forEach(q => { if (!estExt && q.cons !== null) { lo = Math.min(lo, q.cons); hi = Math.max(hi, q.cons); } });
+    lo = Math.floor(lo - .5); hi = Math.ceil(hi + .5);
+    if (hi - lo < 4) { hi += 2; lo -= 2; }
+    const x = i => G + i / (n - 1) * (W - G - D), y = v => HAUT + (hi - v) / (hi - lo) * (BAS - HAUT - 10);
+    const yd = v => HAUT + (70 - v) / (70 - 20) * (BAS - HAUT - 10);
+    let g = "";
+    const pasY = hi - lo > 12 ? 4 : 2;
+    for (let v = Math.ceil(lo / pasY) * pasY; v <= hi; v += pasY) g += `<line x1="${G}" x2="${W - D}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="${G - 6}" y="${y(v) + 4}" fill="var(--muted)" font-size="12" text-anchor="end" font-family="Inter">${v}°</text>`;
+    if (estChaud) for (let v = 30; v <= 60; v += 15) g += `<text x="${W - D + 6}" y="${yd(v) + 4}" fill="var(--heat)" font-size="11" font-family="Inter">${v}°</text>`;
+    // repères X
+    const nbX = 5;
+    for (let k = 0; k < nbX; k++) { const i = Math.round(k * (n - 1) / (nbX - 1)); g += `<text x="${x(i)}" y="${H - 8}" fill="var(--muted)" font-size="12" text-anchor="${k === 0 ? "start" : k === nbX - 1 ? "end" : "middle"}" font-family="Inter">${decal === 0 && k === nbX - 1 && P.detail ? "maint." : etiquetteX(s[i].ms)}</text>`; }
+    // bande de chauffe
+    let bandes = "", deb = null;
+    if (!estExt) s.forEach((q, i) => {
+      if (q.ch && deb === null) deb = i;
+      if ((!q.ch || i === n - 1) && deb !== null) { bandes += `<rect x="${x(deb)}" y="${BAS - 4}" width="${Math.max(x(i) - x(deb), 2)}" height="6" rx="3" fill="var(--heat)"/>`; deb = null; }
+    });
+    const chemin = f => s.map((q, i) => `${i ? "L" : "M"}${x(i).toFixed(1)} ${y(f(q)).toFixed(1)}`).join(" ");
+    let corps = "";
+    const enveloppe = !P.detail || periode === "30j";
+    if (enveloppe) corps += `<path d="${chemin(vmax)} ${s.map((q, i) => `L${x(n - 1 - i).toFixed(1)} ${y(vmin(s[n - 1 - i])).toFixed(1)}`).join(" ")} Z" fill="${estExt ? "rgba(159,176,191,.16)" : "rgba(231,238,243,.10)"}"/>`;
+    if (!estExt) {
+      const segs = []; let cur = [];
+      s.forEach((q, i) => { if (q.cons === null) { if (cur.length) segs.push(cur); cur = []; } else cur.push(`${cur.length ? "L" : "M"}${x(i).toFixed(1)} ${y(q.cons).toFixed(1)}`); });
+      if (cur.length) segs.push(cur);
+      corps += `<path d="${segs.map(c => c.join(" ")).join(" ")}" stroke="var(--set)" stroke-width="2" fill="none" stroke-dasharray="${enveloppe ? "none" : "6 5"}" opacity="${enveloppe ? .7 : 1}"/>`;
+    }
+    if (estChaud) corps += `<path d="${s.map((q, i) => `${i ? "L" : "M"}${x(i).toFixed(1)} ${yd(dep(q)).toFixed(1)}`).join(" ")}" stroke="var(--heat)" stroke-width="1.8" fill="none" opacity=".9"/>`;
+    corps += `<path d="${chemin(val)}" stroke="${estExt ? "var(--ext)" : "var(--fg)"}" stroke-width="2.4" fill="none"/>`;
+    document.getElementById("svg-temp").innerHTML = g + bandes + corps + `<g id="curseur-temp"></g>`;
+
+    // titre, légende, statistiques
+    const nom = estPiece ? PIECES[d.piece].nom : estChaud ? "Chaudière" : "Météo";
+    document.getElementById("t-titre").textContent = nom;
+    document.getElementById("t-info").innerHTML = estChaud ? "ambiance envoyée · cible du moment" : estExt ? "température extérieure · Open-Meteo" : `consigne tado ${fr(PIECES[d.piece].c)} °C le jour`;
+    const leg = [];
+    leg.push(`<span><i style="background:${estExt ? "var(--ext)" : "var(--fg)"}"></i>${estExt ? "température extérieure" : estChaud ? "ambiance envoyée" : "température"}${enveloppe ? " (moyenne, min–max)" : ""}</span>`);
+    if (!estExt) leg.push(`<span><i style="background:var(--set)"></i>consigne${estChaud ? " envoyée" : " tado"}</span>`);
+    if (estChaud) leg.push(`<span><i style="background:var(--heat);height:2px"></i>départ chauffage (axe de droite)</span>`);
+    if (!estExt) leg.push(`<span><i style="background:var(--heat);height:6px"></i>chaudière en chauffe</span>`);
+    document.getElementById("l-temp").innerHTML = leg.join("");
+    const ch = s.reduce((a, q) => a + q.chDuree, 0), hh = Math.floor(ch / 60);
+    const vals = s.map(val);
+    const st = estExt
+      ? [["Moyenne", fr(moy(vals)), "°C"], ["Min", fr(Math.min(...s.map(vmin))), "°C"], ["Max", fr(Math.max(...s.map(vmax))), "°C"], ["Degrés-jours", String(Math.round(s.reduce((a, q) => a + Math.max(18 - q.e, 0), 0) * PER[periode].pas / 86400e3)), "DJU"]]
+      : estChaud
+      ? [["Ambiance moy.", fr(moy(vals)), "°C"], ["Départ max", String(Math.round(Math.max(...s.map(dep)))), "°C"], ["Chauffe", hh >= 48 ? String(Math.round(hh / 24)) : `${hh} h ${String(Math.round(ch % 60)).padStart(2, "0")}`, hh >= 48 ? "jours" : ""], ["Part du temps", String(Math.round(ch / (PER[periode].duree / 60e3) * 100)), "%"]]
+      : [["Moyenne", fr(moy(vals)), "°C"], ["Min", fr(Math.min(...s.map(vmin))), "°C"], ["Max", fr(Math.max(...s.map(vmax))), "°C"], ["Chauffe", hh >= 48 ? String(Math.round(hh / 24)) : `${hh} h ${String(Math.round(ch % 60)).padStart(2, "0")}`, hh >= 48 ? "jours" : ""]];
+    document.getElementById("s-temp").innerHTML = st.map(([k, v, u]) => `<div><span>${k}</span><b class="num">${v}<small>${u}</small></b></div>`).join("");
+    courant = { s, x, y, yd, val, dep, estChaud, estExt, n };
+    document.getElementById("b-temp").hidden = true;
+    document.getElementById("quand").innerHTML = libelleQuand(d);
+    document.getElementById("suiv").disabled = decal === 0;
+  }
+
+  // lecture au doigt sur la courbe
+  const gT = document.getElementById("g-temp");
+  function lire(ev) {
+    if (!courant) return;
+    const r = gT.getBoundingClientRect(), k = r.width / W;
+    const xs = (ev.clientX - r.left) / k, i = Math.round((xs - G) / (W - G - D) * (courant.n - 1));
+    if (i < 0 || i >= courant.n) return;
+    const q = courant.s[i], X = courant.x(i);
+    let html = `<line x1="${X}" x2="${X}" y1="${HAUT}" y2="${BAS}" stroke="var(--muted)" stroke-dasharray="3 3"/><circle cx="${X}" cy="${courant.y(courant.val(q))}" r="5" fill="${courant.estExt ? "var(--ext)" : "var(--fg)"}"/>`;
+    if (q.cons !== null && !courant.estExt) html += `<circle cx="${X}" cy="${courant.y(q.cons)}" r="4" fill="var(--set)"/>`;
+    document.getElementById("curseur-temp").innerHTML = html;
+    const b = document.getElementById("b-temp");
+    b.hidden = false;
+    b.style.left = Math.min(Math.max(X * k, 90), r.width - 90) + "px";
+    b.innerHTML = `${quandPoint(q.ms)} · <b>${fr(courant.val(q))} °C</b>` + (q.cons !== null && !courant.estExt ? ` · consigne <b>${fr(q.cons)}</b>` : "") + (courant.estChaud ? ` · départ <b>${Math.round(courant.dep(q))} °C</b>` : "");
+  }
+  gT.addEventListener("pointerdown", e => { gT.setPointerCapture(e.pointerId); lire(e); });
+  gT.addEventListener("pointermove", e => { if (e.buttons || e.pointerType === "mouse") lire(e); });
+
+  // ---- gaz ---------------------------------------------------------------------------------------
+  const GW = 636, GH = 260, GG = 34, GD = 30, GB = GH - 28;
+  let barres = null;
+  function gaz() {
+    const b = seauxGaz(decal), prec = seauxGaz(decal + 1);
+    const total = b.reduce((a, q) => a + q.gaz, 0), totalP = prec.reduce((a, q) => a + q.gaz, 0);
+    const max = Math.max(...b.map(q => q.gaz)) * 1.1 || 1, n = b.length;
+    const emin = Math.floor(Math.min(...b.map(q => q.e)) - 1), emax = Math.ceil(Math.max(...b.map(q => q.e)) + 1);
+    const lw = (GW - GG - GD) / n, bw = Math.max(lw * 0.68, 2);
+    const yg = v => 8 + (1 - v / max) * (GB - 8), ye = v => 8 + (emax - v) / (emax - emin) * (GB - 8);
+    let s = "";
+    const r5 = max / 5, p10 = 10 ** Math.floor(Math.log10(r5)), f = r5 / p10, pas = (f <= 1 ? 1 : f <= 2 ? 2 : f <= 5 ? 5 : 10) * p10;
+    for (let v = 0; v <= max + 1e-9; v += pas) s += `<line x1="${GG}" x2="${GW - GD}" y1="${yg(v)}" y2="${yg(v)}" stroke="var(--line)"/><text x="${GG - 6}" y="${yg(v) + 4}" fill="var(--muted)" font-size="12" text-anchor="end" font-family="Inter">${pas < 1 ? fr(v) : Math.round(v)}</text>`;
+    s += `<text x="${GW - GD + 6}" y="${ye(emax) + 10}" fill="var(--ext)" font-size="11" font-family="Inter">${emax}°</text><text x="${GW - GD + 6}" y="${ye(emin)}" fill="var(--ext)" font-size="11" font-family="Inter">${emin}°</text>`;
+    b.forEach((q, i) => { s += `<rect class="barre" data-i="${i}" x="${(GG + i * lw + (lw - bw) / 2).toFixed(1)}" y="${yg(q.gaz).toFixed(1)}" width="${bw.toFixed(1)}" height="${(GB - yg(q.gaz)).toFixed(1)}" rx="${Math.min(3, bw / 3)}" fill="var(--heat)"/>`; });
+    s += `<path d="${b.map((q, i) => `${i ? "L" : "M"}${(GG + i * lw + lw / 2).toFixed(1)} ${ye(q.e).toFixed(1)}`).join(" ")}" stroke="var(--ext)" stroke-width="2" fill="none"/>`;
+    const nbX = Math.min(n, periode === "24h" ? 5 : periode === "7j" ? 7 : periode === "30j" ? 5 : 6);
+    for (let k = 0; k < nbX; k++) { const i = Math.round(k * (n - 1) / (nbX - 1)); s += `<text x="${(GG + i * lw + lw / 2).toFixed(1)}" y="${GH - 6}" fill="var(--muted)" font-size="12" text-anchor="middle" font-family="Inter">${b[i].mois ? fd(b[i].ms, { month: "short" }).replace(".", "") : etiquetteX(b[i].ms)}</text>`; }
+    document.getElementById("svg-gaz").innerHTML = s;
+    const ecart = totalP ? (total - totalP) / totalP * 100 : 0;
+    document.getElementById("gaz-info").innerHTML = `<b class="num">${fr(total, total >= 100 ? 0 : 1)} m³</b> · ≈ ${Math.round(total * 10.8)} kWh`;
+    const unite = periode === "24h" ? "/ h" : (periode === "12m" || periode === "2a") ? "/ mois" : "/ jour";
+    const moyB = total / n, maxQ = b.reduce((a, q) => (q.gaz > a.gaz ? q : a));
+    document.getElementById("s-gaz").innerHTML = [
+      ["Moyenne", `${fr(moyB, moyB >= 100 ? 0 : 1)}<small>m³ ${unite}</small>`],
+      ["Pointe", `${fr(maxQ.gaz, maxQ.gaz >= 100 ? 0 : 1)}<small>m³</small>`],
+      ["Extérieur moy.", `${fr(moy(b.map(q => q.e)))}<small>°C</small>`],
+      ["vs précédente", Math.round(Math.abs(ecart)) === 0 ? "=" : `<span class="${ecart > 0 ? "hausse" : "baisse"}">${ecart > 0 ? "+" : "−"}${Math.round(Math.abs(ecart))} %</span>`],
+    ].map(([k, v]) => `<div><span>${k}</span><b class="num">${v}</b></div>`).join("");
+    barres = { b, lw };
+    document.getElementById("b-gaz").hidden = true;
+  }
+  const gG = document.getElementById("g-gaz");
+  gG.addEventListener("pointerdown", e => {
+    if (!barres) return;
+    const r = gG.getBoundingClientRect(), k = r.width / GW, i = Math.floor(((e.clientX - r.left) / k - GG) / barres.lw);
+    if (i < 0 || i >= barres.b.length) return;
+    gG.querySelectorAll(".barre").forEach(el => el.setAttribute("fill", Number(el.dataset.i) === i ? "var(--sun)" : "var(--heat)"));
+    const q = barres.b[i], bu = document.getElementById("b-gaz");
+    bu.hidden = false;
+    bu.style.left = Math.min(Math.max((GG + i * barres.lw + barres.lw / 2) * k, 90), r.width - 90) + "px";
+    const quand = q.mois ? fd(q.ms, { month: "long", year: "numeric" }) : periode === "24h" ? `${fh(q.ms)} → ${fh(q.ms + 3600e3)}` : fd(q.ms, { weekday: "short", day: "numeric", month: "short" });
+    bu.innerHTML = `${quand} · <b>${fr(q.gaz, q.gaz >= 100 ? 0 : 2)} m³</b> · ext. <b>${fr(q.e)} °C</b>`;
+  });
+
+  // ---- sélecteurs
+  const spark = (v, coul) => {
+    const lo = Math.min(...v), hi = Math.max(...v), k = (hi - lo) || 1;
+    return `<svg class="spark" viewBox="0 0 100 20" preserveAspectRatio="none"><path d="${v.map((t, i) => `${i ? "L" : "M"}${(i / (v.length - 1) * 100).toFixed(1)} ${(18 - (t - lo) / k * 16).toFixed(1)}`).join(" ")}" stroke="${coul}" stroke-width="1.6" fill="none" opacity=".75" vector-effect="non-scaling-stroke"/></svg>`;
+  };
+  const FLAMME = `<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="var(--heat)" d="M12 2c1 3.5 5 5.6 5 10.3A5 5 0 0 1 12 17.5a5 5 0 0 1-5-5.2c0-2 1-3.4 2-4.5.3 1.6 1.2 2.6 2.2 2.9C11 8.4 11.2 5 12 2Zm0 20a3.6 3.6 0 0 1-3.6-3.5h7.2A3.6 3.6 0 0 1 12 22Z"/></svg>`;
+  const SOLEIL = `<svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="9" fill="var(--sun)"/><g stroke="var(--sun)" stroke-width="3.5" stroke-linecap="round"><path d="M24 5v5M24 38v5M5 24h5M38 24h5M10.6 10.6l3.5 3.5M33.9 33.9l3.5 3.5M10.6 37.4l3.5-3.5M33.9 14.1l3.5-3.5"/></g></svg>`;
+  function tuile(id, nom, val, sp) {
+    const b = document.createElement("button");
+    b.type = "button"; b.className = "tuile"; b.dataset.s = id; b.setAttribute("aria-pressed", String(id === sujet));
+    b.innerHTML = `<span class="nom">${nom}</span><span class="val num">${fr(val)}<small>°C</small></span>${sp}`;
+    b.addEventListener("click", () => { sujet = id; document.querySelectorAll(".tuile").forEach(o => o.setAttribute("aria-pressed", String(o.dataset.s === sujet))); tracer(); });
+    return b;
+  }
+  const j24 = PIECES.map((_, i) => simuler(MAINTENANT - 86400e3, MAINTENANT, i));
+  const pieces = document.getElementById("s-pieces"), fixes = document.getElementById("s-fixes");
+  PIECES.forEach((p, i) => {
+    const pts = j24[i];
+    pieces.appendChild(tuile("p" + i, p.nom + (i === 2 ? ' <span class="tag cible">cible</span>' : ""), pts[pts.length - 1].t, spark(pts.map(q => q.t), "var(--fg)")));
+  });
+  const cib = j24[2];
+  fixes.appendChild(tuile("chaud", FLAMME + "Chaudière", cib[cib.length - 1].t, spark(cib.map(q => q.t), "var(--heat)")));
+  fixes.appendChild(tuile("ext", SOLEIL + "Météo", cib[cib.length - 1].e, spark(cib.map(q => q.e), "var(--ext)")));
+  document.querySelector('.tuile[aria-pressed="true"]').scrollIntoView({ inline: "center", block: "nearest" });
+  document.querySelectorAll("#periodes button").forEach(b => b.addEventListener("click", () => {
+    periode = b.dataset.p; decal = 0;
+    document.querySelectorAll("#periodes button").forEach(o => o.setAttribute("aria-pressed", String(o === b)));
+    tracer(); gaz();
+  }));
+  document.getElementById("prec").addEventListener("click", () => { decal++; tracer(); gaz(); });
+  document.getElementById("suiv").addEventListener("click", () => { if (decal > 0) { decal--; tracer(); gaz(); } });
+  tracer(); gaz();
+})();
+</script>
