@@ -1,0 +1,332 @@
+<title>Diagnostic passerelle</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600&family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Maquette de la page Diagnostic (cahier des charges v1, PG-04, OFV-01/02, DON-03). Mêmes jetons que les pages validées.
+   L'écran 720 × 1280 est dessiné à taille réelle puis mis à l'échelle ; notes à côté. */
+:root {
+  --bg: #0d1217;
+  --surface: #151d25;
+  --surface-2: #1b2631;
+  --line: #263340;
+  --fg: #e7eef3;
+  --muted: #8796a3;
+  --dim: #56636f;
+  --heat: #cb7415;
+  --set: #6fcbd8;
+  --ext: #9fb0bf;
+  --sun: #f5c84c;
+  --ok: #5dc28f;
+  --warn: #e7b54c;
+  --alert: #ff5a4f;
+  --font-display: "Sora", "Inter", system-ui, sans-serif;
+  --font-text: "Inter", system-ui, -apple-system, sans-serif;
+  --font-num: "Inter", system-ui, -apple-system, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, monospace;
+  color-scheme: dark;
+}
+html, body { height: auto; }
+body {
+  background: var(--bg); color: var(--fg); font-family: var(--font-text); margin: 0;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 24px;
+}
+.page { display: flex; gap: 32px; align-items: flex-start; justify-content: center; flex-wrap: wrap; max-width: 1100px; margin: 0 auto; }
+.cadre { position: relative; border-radius: 22px; overflow: hidden; box-shadow: 0 0 0 10px #05080b, 0 0 0 11px #2a3642, 0 30px 60px rgba(0,0,0,.5); flex: 0 0 auto; }
+.ecran { position: absolute; top: 0; left: 0; width: 720px; height: 1280px; box-sizing: border-box; transform-origin: 0 0; background: var(--bg);
+  display: flex; flex-direction: column; padding: 22px 28px 0; gap: 14px; font-size: 22px; overflow: hidden; }
+.num { font-family: var(--font-num); font-weight: 500; font-variant-numeric: tabular-nums; letter-spacing: -.01em; }
+button { font: inherit; color: inherit; }
+
+/* --- notes --- */
+.notes { flex: 1 1 300px; min-width: 0; max-width: 380px; display: flex; flex-direction: column; gap: 14px; color: var(--muted); font-size: 14px; line-height: 1.55; }
+.notes h1 { font-family: var(--font-display); font-weight: 600; font-size: 22px; color: var(--fg); margin: 0; text-wrap: balance; }
+.notes h2 { font-size: 13px; letter-spacing: .08em; text-transform: uppercase; color: var(--fg); margin: 8px 0 0; }
+.notes p, .notes ul { margin: 0; }
+.notes ul { padding-left: 18px; }
+.notes b { color: var(--fg); font-weight: 500; }
+.notes .badge { align-self: flex-start; font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: var(--warn); border: 1px solid var(--warn); border-radius: 999px; padding: 3px 10px; }
+.notes .choix { display: flex; flex-wrap: wrap; gap: 6px; }
+.notes .choix button { font-size: 13px; color: var(--muted); background: var(--surface); border: 1px solid var(--line); border-radius: 999px; padding: 6px 12px; cursor: pointer; }
+.notes .choix button[aria-pressed="true"] { color: var(--set); border-color: var(--set); }
+
+/* --- barre du haut et onglets (identiques aux autres pages) --- */
+.barre { display: flex; align-items: center; justify-content: space-between; color: var(--muted); }
+.barre .heure { font-family: var(--font-display); font-size: 30px; color: var(--fg); font-weight: 400; font-variant-numeric: tabular-nums; }
+.etats { display: flex; gap: 8px; }
+.puce { display: inline-flex; align-items: center; gap: 6px; padding: 6px 11px; border-radius: 999px; background: var(--surface); border: 1px solid var(--line); font-size: 14px; color: var(--muted); white-space: nowrap; }
+.puce i { width: 9px; height: 9px; border-radius: 50%; background: var(--ok); display: inline-block; }
+.puce.warn { color: var(--warn); border-color: rgba(231,181,76,.45); } .puce.warn i { background: var(--warn); }
+.puce.alerte i { background: var(--alert); }
+.puce[hidden] { display: none; }
+.onglets { flex: 0 0 auto; display: grid; grid-template-columns: repeat(4, 1fr); margin: 0 -28px; border-top: 1px solid var(--line); background: #0a0f13; }
+.onglets a { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 10px 0 14px; color: var(--muted); text-decoration: none; font-size: 15px; min-height: 64px; box-sizing: border-box; }
+.onglets a svg { width: 26px; height: 26px; }
+.onglets a[aria-current="page"] { color: var(--fg); box-shadow: inset 0 3px 0 var(--set); }
+
+/* --- sélecteur de vue --- */
+.vues { display: grid; grid-template-columns: 1fr 1fr; gap: 2px; background: var(--surface); border-radius: 14px; padding: 4px; flex: 0 0 auto; }
+.vues button { border: 0; background: none; color: var(--muted); border-radius: 10px; min-height: 46px; font-size: 17px; cursor: pointer; }
+.vues button[aria-pressed="true"] { background: var(--set); color: #08131a; font-weight: 600; }
+.vues button .compte[hidden] { display: none; }
+.vues button .compte { display: inline-block; min-width: 22px; margin-left: 8px; padding: 0 6px; border-radius: 999px; background: var(--alert); color: #fff; font-size: 13px; font-weight: 600; line-height: 22px; }
+
+.defile { flex: 1 1 auto; min-height: 0; overflow-y: auto; scrollbar-width: none; touch-action: pan-y; display: flex; flex-direction: column; gap: 14px; padding-bottom: 14px;
+  -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 24px), transparent 100%); mask-image: linear-gradient(to bottom, #000 calc(100% - 24px), transparent 100%); }
+.defile::-webkit-scrollbar { display: none; }
+.defile[hidden] { display: none; }
+
+/* --- tuiles d'état --- */
+.tuiles { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.tuile { background: var(--surface); border-radius: 16px; padding: 14px 16px; display: flex; flex-direction: column; gap: 8px; min-height: 128px; box-sizing: border-box; border: 1px solid transparent; }
+.tuile.warn { border-color: rgba(231,181,76,.45); }
+.tuile.alerte { border-color: rgba(255,90,79,.55); }
+.tuile .haut { display: flex; align-items: center; gap: 10px; font-size: 15px; color: var(--muted); }
+.tuile .haut svg { width: 22px; height: 22px; color: var(--set); }
+.tuile .etat { font-size: 22px; font-weight: 500; display: flex; align-items: center; gap: 10px; }
+.tuile .detail { font-size: 14px; color: var(--muted); line-height: 1.4; }
+.point { display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: var(--ok); flex: 0 0 auto; }
+.point.warn { background: var(--warn); } .point.alerte { background: var(--alert); } .point.off { background: var(--dim); }
+
+/* --- cartes clé / valeur --- */
+.carte { background: var(--surface); border-radius: 16px; padding: 4px 18px 6px; display: flex; flex-direction: column; }
+.carte > h3 { margin: 12px 0 2px; font-size: 13px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); font-weight: 500; display: flex; justify-content: space-between; }
+.carte > h3 span { letter-spacing: 0; text-transform: none; color: var(--dim); }
+.kv { display: flex; align-items: center; justify-content: space-between; gap: 14px; min-height: 52px; font-size: 17px; }
+.kv + .kv { border-top: 1px solid var(--line); }
+.kv > span:first-child { color: var(--muted); }
+.kv > span:last-child { text-align: right; display: flex; align-items: center; gap: 8px; justify-content: flex-end; }
+.kv small { color: var(--muted); font-size: 14px; }
+.kv .warn { color: var(--warn); } .kv .alerte { color: var(--alert); } .kv .ok { color: var(--ok); }
+.ecart { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; padding: 10px 0 12px; }
+.ecart div { background: var(--bg); border-radius: 12px; padding: 10px 12px; display: flex; flex-direction: column; gap: 6px; }
+.ecart span { font-size: 13px; color: var(--muted); }
+.ecart b { font-size: 24px; font-weight: 500; }
+.ecart b small { font-size: 14px; color: var(--muted); font-weight: 400; margin-left: 2px; }
+
+/* sujets MQTT */
+.sujet { display: grid; grid-template-columns: 1fr auto 74px; align-items: center; gap: 12px; min-height: 50px; font-size: 16px; }
+.sujet + .sujet { border-top: 1px solid var(--line); }
+.sujet code { font-family: var(--font-mono); font-size: 14px; color: var(--fg); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sujet code i { font-style: normal; color: var(--dim); }
+.sujet .v { text-align: right; }
+.sujet .age { text-align: right; font-size: 14px; color: var(--muted); }
+.sujet.jamais code, .sujet.jamais .v { color: var(--dim); }
+.sujet.perime .v, .sujet.perime .age { color: var(--warn); }
+
+/* --- journal --- */
+.filtres { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; touch-action: pan-x; margin: 0 -28px; padding: 0 28px; flex: 0 0 auto; }
+.filtres::-webkit-scrollbar { display: none; }
+.filtres button { flex: 0 0 auto; min-height: 46px; padding: 0 16px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); color: var(--fg); font-size: 16px; cursor: pointer; white-space: nowrap; }
+.filtres button[aria-pressed="true"] { border-color: var(--set); color: var(--set); background: var(--surface-2); }
+.jour { margin: 4px 4px 0; font-size: 13px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.evts { background: var(--surface); border-radius: 16px; padding: 2px 16px; }
+.evt { display: grid; grid-template-columns: 58px 26px 1fr; gap: 10px; align-items: start; padding: 13px 0; }
+.evt + .evt { border-top: 1px solid var(--line); }
+.evt time { font-size: 16px; color: var(--muted); padding-top: 1px; }
+.evt .ic { width: 22px; height: 22px; margin-top: 1px; }
+.evt .txt { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.evt .txt b { font-size: 17px; font-weight: 500; }
+.evt .txt span { font-size: 14px; color: var(--muted); }
+.evt.alerte .txt b { color: var(--alert); } .evt.warn .txt b { color: var(--warn); } .evt.retour .txt b { color: var(--ok); }
+.vide { text-align: center; color: var(--muted); font-size: 16px; padding: 30px 0; }
+.fin { text-align: center; color: var(--dim); font-size: 13px; }
+</style>
+
+<div class="page">
+  <div class="cadre" id="cadre">
+    <div class="ecran" id="ecran">
+      <div class="barre">
+        <span class="heure" id="heure">14:32</span>
+        <div class="etats">
+          <span class="puce" id="pu-tado"><i></i><span>tado 7/7</span></span>
+          <span class="puce" id="pu-chaud"><i></i><span>Chaudière</span></span>
+          <span class="puce"><i></i><span>Météo</span></span>
+          <span class="puce warn" id="pu-ecoute"><i></i><span>Écoute seule</span></span>
+        </div>
+      </div>
+
+      <div class="vues" id="vues">
+        <button type="button" data-vue="etat" aria-pressed="true">État</button>
+        <button type="button" data-vue="journal" aria-pressed="false">Journal<span class="compte" id="nb-alertes" hidden></span></button>
+      </div>
+
+      <div class="defile" id="v-etat"></div>
+      <div class="defile" id="v-journal" hidden></div>
+
+      <nav class="onglets" aria-label="Pages">
+        <a href="accueil.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 3 2 11h3v9h5v-6h4v6h5v-9h3L12 3Z"/></svg>Accueil</a>
+        <a href="historique.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M3 3v18h18M7 15l4-5 3 3 5-7"/></svg>Historique</a>
+        <a href="reglages.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M19.4 13a7.6 7.6 0 0 0 0-2l2.1-1.6-2-3.4-2.5 1a7.4 7.4 0 0 0-1.7-1L15 3.3h-4l-.4 2.7a7.4 7.4 0 0 0-1.7 1l-2.5-1-2 3.4L6.6 11a7.6 7.6 0 0 0 0 2l-2.1 1.6 2 3.4 2.5-1c.5.4 1.1.8 1.7 1l.4 2.7h4l.4-2.7c.6-.2 1.2-.6 1.7-1l2.5 1 2-3.4L19.4 13ZM13 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7Z" transform="translate(-1 0)"/></svg>Réglages</a>
+        <a href="#" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M3 12h4l3-8 4 16 3-8h4"/></svg>Diagnostic</a>
+      </nav>
+    </div>
+  </div>
+
+  <aside class="notes">
+    <span class="badge">Maquette · données simulées</span>
+    <h1>Diagnostic (PG-04)</h1>
+    <p>Deux vues. <b>État</b> : quatre tuiles de santé (tado, chaudière, MQTT, météo), puis le détail de la liaison chaudière (OFV-02), les sujets MQTT reçus d'OFV (OFV-01) et la passerelle elle-même. <b>Journal</b> : les événements (DON-03) par jour, filtrables ; une pastille rouge compte les alertes en cours.</p>
+    <h2>Scénarios</h2>
+    <div class="choix" id="n-scen">
+      <button type="button" data-s="normal" aria-pressed="true">Tout va bien</button>
+      <button type="button" data-s="mqtt" aria-pressed="false">Lien OFV perdu</button>
+      <button type="button" data-s="gf" aria-pressed="false">Garde-fou</button>
+    </div>
+    <div class="choix" id="n-phase">
+      <button type="button" data-p="1" aria-pressed="true">P1 écoute seule</button>
+      <button type="button" data-p="2" aria-pressed="false">P2 émission</button>
+    </div>
+    <h2>Règles</h2>
+    <ul>
+      <li>Lecture seule : aucune action sur cette page, donc pas de code depuis le réseau.</li>
+      <li>Valeur périmée en orange avec son âge, jamais présentée comme fraîche (IHM-04).</li>
+      <li><b>Écart chaudière</b> : en P1, l'ambiance vue par la chaudière vient du vrai satellite, l'écart montre ce que la passerelle aurait envoyé ; en P2 il doit rester nul.</li>
+      <li>Sujets MQTT : nom, dernière valeur, âge ; « jamais » pour un sujet attendu mais pas encore reçu (ex. sonde extérieure, Connect).</li>
+      <li>Journal : origine des actions (écran du coffret ou adresse réseau) ; rétention 1 an, défilement vers le passé.</li>
+    </ul>
+  </aside>
+</div>
+
+<script>
+(function () {
+  const fr = (v, d = 1) => v.toFixed(d).replace(".", ",").replace("-", "−");
+  const $ = id => document.getElementById(id);
+  const cadre = $("cadre"), ecran = $("ecran");
+  function ajuster() {
+    const dispo = Math.min(document.body.clientWidth - 24, 720);
+    const k = Math.max(Math.min(dispo / 720, (window.innerHeight - 60) / 1280, 1), 0.3);
+    ecran.style.transform = `scale(${k})`; cadre.style.width = 720 * k + "px"; cadre.style.height = 1280 * k + "px";
+  }
+  window.addEventListener("resize", ajuster); ajuster();
+  const horloge = () => $("heure").textContent = new Date().toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
+  horloge(); setInterval(horloge, 15000);
+
+  let scen = "normal", phase = 1, vue = "etat", filtre = "tout";
+  const I = {
+    tado: '<rect x="5" y="3" width="14" height="18" rx="4"/><circle cx="12" cy="11" r="3.5"/><path d="M10 17.5h4"/>',
+    chaud: '<path d="M12 2.5c1 3.4 5 5.4 5 10A5 5 0 0 1 12 17.5a5 5 0 0 1-5-5c0-2 1-3.3 2-4.4.3 1.6 1.2 2.5 2.2 2.8C11 8.2 11.2 5 12 2.5Z"/><path d="M8.5 21h7"/>',
+    mqtt: '<circle cx="6" cy="18" r="2"/><path d="M4 11a9 9 0 0 1 9 9M4 5a15 15 0 0 1 15 15"/>',
+    meteo: '<circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/>',
+    alerte: '<path d="M10.3 4.2 2.6 17.5A2 2 0 0 0 4.3 20.5h15.4a2 2 0 0 0 1.7-3L13.7 4.2a2 2 0 0 0-3.4 0Z"/><path d="M12 9v4.5M12 17h.01"/>',
+    retour: '<circle cx="12" cy="12" r="9"/><path d="m8 12.5 2.8 2.8L16 10"/>',
+    mode: '<path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/>',
+    acces: '<rect x="5" y="10.5" width="14" height="10" rx="2.5"/><path d="M8.5 10.5V7.5a3.5 3.5 0 0 1 7 0v3"/>',
+    systeme: '<rect x="4" y="4" width="16" height="16" rx="3"/><path d="M9 9h6v6H9z"/>',
+    valeur: '<path d="M4 20 10 4l6 16M7 13h6M17 8l3 3-3 3"/>',
+  };
+  const svg = (k, cls = "", coul) => `<svg class="${cls}" viewBox="0 0 24 24" fill="none" stroke="${coul || "currentColor"}" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${I[k]}</svg>`;
+  const kv = (k, v) => `<div class="kv"><span>${k}</span><span>${v}</span></div>`;
+
+  // ---- vue État
+  function etat() {
+    const mq = scen === "mqtt", gf = scen === "gf";
+    const tuile = (ic, nom, cls, txt, det) => `<div class="tuile ${cls}"><div class="haut">${svg(ic)}${nom}</div><div class="etat"><span class="point ${cls}"></span>${txt}</div><div class="detail">${det}</div></div>`;
+    const sujets = [
+      ["frisquet/<i>z1/</i>temperatureAmbiante", fr(phase === 2 ? (gf ? 20 : 19.4) : 19.4) + " °C", "2 min"],
+      ["frisquet/<i>z1/</i>temperatureConsigne", "20,0 °C", "2 min"],
+      ["frisquet/<i>z1/</i>mode", "auto", "2 min"],
+      ["frisquet/<i>chaudiere/</i>modeFonctionnement", "chauffage", "2 min"],
+      ["frisquet/<i>chaudiere/</i>temperatureECS", null, "jamais"],
+      ["frisquet/<i>sondeExterieure/</i>temperatureExterieure", null, "jamais"],
+    ];
+    const ageMq = mq ? "38 min" : null;
+    const calc = gf ? 20.0 : phase === 1 ? 18.9 : 19.4, vue = phase === 2 ? calc : 19.4, ec = Math.round((calc - vue) * 10) / 10;
+    $("v-etat").innerHTML = `
+      <div class="tuiles">
+        ${tuile("tado", "tado X · Matter", gf ? "alerte" : "", gf ? "0 / 7 à jour" : "7 / 7 à jour", gf ? "aucune remontée depuis 34 min · garde-fou actif" : "Thread via Apple TV · plus ancienne 3 min")}
+        ${tuile("chaud", "Chaudière · OFV", mq ? "warn" : "", mq ? "Pas de nouvelles" : phase === 1 ? "Écoute" : "Pilotée", mq ? "dernier message il y a 38 min" : "radio il y a 2 min · Heltec −58 dBm")}
+        ${tuile("mqtt", "MQTT", mq ? "alerte" : "", mq ? "Heltec absent" : "Connecté", mq ? "broker local en marche, Heltec déconnecté depuis 38 min" : "broker local · Heltec connecté depuis 3 j")}
+        ${tuile("meteo", "Météo · Open-Meteo", "", "À jour", "lecture il y a 4 min · 7,9 °C")}
+      </div>
+
+      <div class="carte"><h3>Liaison chaudière <span>OFV-02</span></h3>
+        ${kv("Dernier échange radio", mq ? `<span class="warn num">13:54:10</span><small>il y a 38 min</small>` : `<span class="num">14:30:12</span><small>il y a 2 min</small>`)}
+        <div class="ecart">
+          <div><span>Vue par la chaudière</span><b class="num">${fr(vue)}<small>°C</small></b></div>
+          <div><span>${phase === 1 ? "Calculée" : "Envoyée"}</span><b class="num">${fr(calc)}<small>°C</small></b></div>
+          <div><span>Écart</span><b class="num">${ec > 0 ? "+" : ""}${fr(ec)}<small>°C</small></b></div>
+        </div>
+        ${kv("Consigne vue / envoyée", `<span class="num">20,0 °C</span><small>${phase === 1 ? "calculée 20,0" : "envoyée 20,0"}</small>`)}
+        ${kv("Écriture vers OFV", phase === 1 ? `<span class="warn">écoute seule</span><small>OFV_ECRITURE=0</small>` : `<span class="ok">active</span><small>satellite virtuel · republication 5 min</small>`)}
+        ${kv("Heltec V3", mq ? `<span class="warn">déconnecté</span><small>vu il y a 38 min</small>` : `<span>OFV 1.4.2 · Wi-Fi <span class="num">−58</span> dBm</span>`)}</div>
+
+      <div class="carte"><h3>Sujets reçus d'OFV <span>OFV-01</span></h3>
+        ${sujets.map(([s, v, a]) => { const jamais = v === null; const per = !jamais && mq;
+          return `<div class="sujet ${jamais ? "jamais" : ""} ${per ? "perime" : ""}"><code>${s}</code><span class="v num">${jamais ? "—" : v}</span><span class="age">${jamais ? "jamais" : per ? ageMq : a}</span></div>`; }).join("")}</div>
+
+      <div class="carte"><h3>Passerelle</h3>
+        ${kv("Version", `<span class="num">0.1.0</span><small>86ec7d5 · 29 nov.</small>`)}
+        ${kv("En marche depuis", `<span>3 j 4 h</span><small>redémarrage le 26 nov. 10:12</small>`)}
+        ${kv("Processeur", `<span class="num">52 °C</span><small>charge 6 %</small>`)}
+        ${kv("Mémoire", `<span class="num">1,1 / 2 Go</span><small>Chromium 410 Mo · app 180 Mo</small>`)}
+        ${kv("Stockage", `<span>microSD · <span class="num">43 %</span></span><small>données 412 Mo</small>`)}
+        ${kv("Alimentation", `<span>PoE</span><small>aucune sous-tension</small>`)}</div>`;
+    // barre du haut
+    $("pu-ecoute").hidden = phase !== 1;
+    $("pu-tado").className = "puce" + (gf ? " alerte" : ""); $("pu-tado").lastElementChild.textContent = gf ? "tado 0/7" : "tado 7/7";
+    $("pu-chaud").className = "puce" + (mq ? " warn" : "");
+  }
+
+  // ---- vue Journal
+  const J = [
+    // [jour, heure, catégorie, gravité, titre, détail]
+    [0, "14:21", "mode", "", "Boost terminé", "retour au mode Auto"],
+    [0, "13:51", "mode", "", "Boost lancé · 30 min", "écran du coffret"],
+    [0, "11:02", "reglage", "", "Pièce muette après : 30 → 45 min", "réseau · 192.168.1.23 (MacBook)"],
+    [0, "09:40", "acces", "warn", "Code faux (2ᵉ essai)", "réseau · 192.168.1.31"],
+    [0, "08:17", "valeur", "warn", "Valeur ignorée · Chambre 3", "saut de 6,2 °C en 1 min (GF-03)"],
+    [0, "07:05", "lien", "retour", "Chambre 3 de nouveau à jour", "muette pendant 42 min"],
+    [0, "06:23", "lien", "warn", "Chambre 3 muette", "pas de remontée depuis 30 min, ignorée"],
+    [1, "22:40", "reglage", "", "Couloir exclu du calcul", "écran du coffret"],
+    [1, "18:12", "lien", "retour", "Garde-fou levé", "4 pièces de nouveau à jour"],
+    [1, "17:38", "lien", "alerte", "Garde-fou : aucun tado à jour", "consigne de repli 20,0 °C · Apple TV injoignable ?"],
+    [1, "17:12", "lien", "warn", "Lien Matter perdu", "plus de remontée des 7 nœuds"],
+    [1, "09:30", "mode", "", "Mode Auto", "réseau · 192.168.1.23 (MacBook)"],
+    [2, "23:05", "mode", "", "Mode Hors gel · 7,0 °C", "réseau · 192.168.1.23 (MacBook)"],
+    [2, "15:44", "lien", "retour", "Lien OFV rétabli", "Heltec reconnecté au broker"],
+    [2, "15:41", "lien", "warn", "Lien OFV perdu", "Heltec déconnecté du broker"],
+    [3, "10:12", "systeme", "", "Démarrage de la passerelle", "version 0.1.0 · mode repris : Auto (MOD-07)"],
+    [3, "10:11", "systeme", "warn", "Coupure de courant", "arrêt non prévu détecté au démarrage"],
+  ];
+  const FILTRES = [["tout", "Tout"], ["alertes", "Alertes"], ["lien", "Liens"], ["mode", "Modes et réglages"], ["acces", "Accès"], ["systeme", "Système"]];
+  const ICONE = { mode: "mode", reglage: "mode", acces: "acces", valeur: "valeur", systeme: "systeme" };
+  function journal() {
+    const live = [];
+    if (scen === "mqtt") live.push([0, "13:54", "lien", "alerte", "Lien OFV perdu", "Heltec déconnecté du broker depuis 38 min · aucun envoi possible"]);
+    if (scen === "gf") live.push([0, "13:58", "lien", "alerte", "Garde-fou : aucun tado à jour", "consigne de repli 20,0 °C depuis 34 min"]);
+    const tous = [...live, ...J].sort((a, b) => a[0] - b[0] || b[1].localeCompare(a[1]));
+    const garde = e => filtre === "tout" || (filtre === "alertes" ? e[3] === "alerte" || e[3] === "warn" : filtre === "mode" ? e[2] === "mode" || e[2] === "reglage" : filtre === "lien" ? e[2] === "lien" || e[2] === "valeur" : e[2] === filtre);
+    const liste = tous.filter(garde);
+    const jours = ["Aujourd'hui", "Hier"];
+    const nomJour = j => jours[j] || new Date(Date.now() - j * 86400e3).toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" });
+    let html = `<div class="filtres">${FILTRES.map(([k, l]) => `<button type="button" data-f="${k}" aria-pressed="${k === filtre}">${l}</button>`).join("")}</div>`;
+    if (!liste.length) html += `<p class="vide">Aucun événement pour ce filtre.</p>`;
+    [...new Set(liste.map(e => e[0]))].forEach(j => {
+      html += `<p class="jour">${nomJour(j)}</p><div class="evts">${liste.filter(e => e[0] === j).map(([, h, c, g, t, d]) => {
+        const ic = g === "alerte" || g === "warn" ? "alerte" : g === "retour" ? "retour" : ICONE[c] || "systeme";
+        const coul = g === "alerte" ? "var(--alert)" : g === "warn" ? "var(--warn)" : g === "retour" ? "var(--ok)" : "var(--muted)";
+        return `<div class="evt ${g}"><time class="num">${h}</time>${svg(ic, "ic", coul)}<div class="txt"><b>${t}</b><span>${d}</span></div></div>`; }).join("")}</div>`;
+    });
+    html += `<p class="fin">Journal conservé 1 an · faire défiler pour remonter</p>`;
+    $("v-journal").innerHTML = html;
+    $("v-journal").querySelectorAll(".filtres button").forEach(b => b.addEventListener("click", () => { filtre = b.dataset.f; journal(); }));
+    const n = live.length; $("nb-alertes").hidden = !n; $("nb-alertes").textContent = n;
+  }
+
+  function rendre() { etat(); journal(); $("v-etat").hidden = vue !== "etat"; $("v-journal").hidden = vue !== "journal"; }
+  document.querySelectorAll("#vues button").forEach(b => b.addEventListener("click", () => {
+    vue = b.dataset.vue; document.querySelectorAll("#vues button").forEach(o => o.setAttribute("aria-pressed", String(o === b))); rendre();
+  }));
+  document.querySelectorAll("#n-scen button").forEach(b => b.addEventListener("click", () => {
+    scen = b.dataset.s; document.querySelectorAll("#n-scen button").forEach(o => o.setAttribute("aria-pressed", String(o === b))); rendre();
+  }));
+  document.querySelectorAll("#n-phase button").forEach(b => b.addEventListener("click", () => {
+    phase = +b.dataset.p; document.querySelectorAll("#n-phase button").forEach(o => o.setAttribute("aria-pressed", String(o === b))); rendre();
+  }));
+  rendre();
+})();
+</script>
