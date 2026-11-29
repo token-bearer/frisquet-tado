@@ -62,6 +62,18 @@ temporairement le calcul de 2.1, sans rien écrire dans tado. Modes retenus (Q4)
 
 | Id | Exigence | Phase | Statut |
 |---|---|---|---|
-| EXT-01 | Lecture de la température extérieure sur Open-Meteo (`current=temperature_2m`) toutes les 15 min, coordonnées réglables arrondies à 2 décimales ; affichée sur l'accueil et historisée. | P1 | Acquis |
+| EXT-01 | Lecture Open-Meteo toutes les 15 min, coordonnées réglables arrondies à 2 décimales : température et **temps actuels** (`current=temperature_2m,weather_code`) et **prévision** (prochaines heures et lendemain : `hourly`, `daily` min / max + `weather_code`). Affichage sur l'accueil avec pictos ; température historisée. | P1 | Acquis |
 | EXT-02 | Pas de réponse depuis plus d'1 h : valeur affichée périmée (IHM-04) ; aucun effet sur la régulation en P1 / P2. | P1 | Acquis |
 | EXT-03 | Envoi à la chaudière comme **sonde extérieure émulée** (`frisquet/sondeExterieure/temperatureExterieure/set`), passage en loi d'eau : **émission 868 MHz** et association sur la chaudière, sur demande explicite ; repli à 5 °C si plus de réponse depuis 1 h. | P3 | Acquis |
+
+## 2.6 Frisquet Connect émulé
+
+OFV peut émuler le module **Frisquet Connect** et lire les mesures internes de la chaudière, absentes du dialogue satellite.
+Voir [docs/ofv.md](../docs/ofv.md) (`Connect.cpp`, lectures `0x79E0` / `0x79F2` / `0x7A18`…).
+
+| Id | Exigence | Phase | Statut |
+|---|---|---|---|
+| CON-01 | Activation de l'émulation Connect dans OFV : **émission 868 MHz** et association sur la chaudière (« Partenaire › Ajouter › Connect », id `0x7E`), sur demande explicite, antenne branchée. | P2 | Acquis |
+| CON-02 | Données lues et publiées en MQTT par OFV : **consommation gaz**, température **eau chaude** (ECS), **départ chauffage** (corps de chauffe), **pression**, fumées, puissance. Sujets exacts à relever sur le broker. | P2 | Acquis |
+| CON-03 | Accueil : tuiles **Gaz 24 h** (m³ en valeur, « ≈ kWh » à droite du titre), **Eau chaude**, **Départ chauffage**, **Pression** dans le groupe Chaudière ; les autres mesures en page Diagnostic. Historisées comme les pièces (DON-01). | P2 | Acquis |
+| CON-04 | Connect inactif (P1) ou muet : tuiles affichées « — » grisées avec la mention « Connect inactif » ou l'âge de la dernière valeur (IHM-04). | P1 | Acquis |

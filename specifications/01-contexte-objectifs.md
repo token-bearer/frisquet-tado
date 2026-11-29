@@ -30,5 +30,5 @@ l'état sur un écran dans le coffret réseau et depuis le réseau local.
 |---|---|---|---|
 | **P0** (fait) | squelette de l'app, 5 pièces et chaudière simulées, logique testée | non | — |
 | **P1 écoute seule** | tado réels par Matter, état chaudière réel via OFV/MQTT, température extérieure Open-Meteo (lecture), ambiance calculée **affichée mais non envoyée**, historique, réglages, installation sur le Pi | non | 7 jours d'affilée sans trou : l'ambiance calculée et la chauffe réelle de la chaudière sont comparables sur l'historique |
-| **P2 émission** | OFV en satellite virtuel : l'ambiance et la consigne calculées partent vers la chaudière ; satellite d'origine sans piles | **oui, sur demande explicite**, antenne branchée | 7 jours de chauffe normale, garde-fous testés (coupure Matter, coupure MQTT, coupure Pi) |
-| **P3 options** | envoi de la température Open-Meteo à la chaudière comme sonde (loi d'eau), mesures chaudière (Connect), notifications… | oui pour sonde et Connect | au cas par cas |
+| **P2 émission** | OFV en satellite virtuel : l'ambiance et la consigne calculées partent vers la chaudière ; satellite d'origine sans piles ; Frisquet Connect émulé (gaz, eau chaude, départ, pression) | **oui, sur demande explicite**, antenne branchée | 7 jours de chauffe normale, garde-fous testés (coupure Matter, coupure MQTT, coupure Pi) |
+| **P3 options** | envoi de la température Open-Meteo à la chaudière comme sonde (loi d'eau), notifications… | oui pour la sonde | au cas par cas |

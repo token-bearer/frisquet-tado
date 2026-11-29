@@ -1,0 +1,537 @@
+<title>Accueil passerelle</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600&family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Maquette de l'écran d'accueil (cahier des charges v1, PG-01).
+   L'écran 720 × 1280 (Touch Display 2, portrait) est dessiné à taille réelle puis mis à l'échelle ;
+   à côté (ou dessous), une colonne de notes avec les scénarios à essayer. Look sombre assumé, un seul thème. */
+:root {
+  --bg: #0d1217;          /* fond ardoise bleutée */
+  --surface: #151d25;     /* cartes */
+  --surface-2: #1b2631;
+  --panel: #10171e;       /* cadre du groupe chaudière */
+  --line: #263340;
+  --fg: #e7eef3;
+  --muted: #8796a3;
+  --dim: #56636f;         /* valeurs périmées */
+  --heat: #cb7415;        /* chauffe */
+  --heat-soft: rgba(203, 116, 21, .16);
+  --set: #6fcbd8;         /* consignes */
+  --ok: #5dc28f;
+  --warn: #e7b54c;
+  --warn-soft: rgba(231, 181, 76, .13);
+  --alert: #ff5a4f;
+  --alert-soft: rgba(255, 90, 79, .14);
+  --sun: #f5c84c;
+  --font-display: "Sora", "Inter", system-ui, sans-serif;
+  --font-text: "Inter", system-ui, -apple-system, sans-serif;
+  --font-num: "Inter", system-ui, -apple-system, sans-serif;   /* une seule police pour toutes les températures */
+  --font-mono: "IBM Plex Mono", ui-monospace, Menlo, monospace;
+  color-scheme: dark;
+}
+html, body { height: auto; }
+body {
+  background: var(--bg); color: var(--fg); font-family: var(--font-text); margin: 0;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 24px;
+}
+.page { display: flex; gap: 32px; align-items: flex-start; justify-content: center; flex-wrap: wrap; max-width: 1100px; margin: 0 auto; }
+.cadre { position: relative; border-radius: 22px; overflow: hidden; box-shadow: 0 0 0 10px #05080b, 0 0 0 11px #2a3642, 0 30px 60px rgba(0,0,0,.5); flex: 0 0 auto; }
+.ecran { position: absolute; top: 0; left: 0; width: 720px; height: 1280px; box-sizing: border-box; transform-origin: 0 0; background: var(--bg);
+  display: flex; flex-direction: column; padding: 22px 28px 0; gap: 14px; font-size: 22px; }
+.num { font-family: var(--font-num); font-weight: 500; font-variant-numeric: tabular-nums; letter-spacing: -.01em; }
+
+/* --- notes --- */
+.notes { flex: 1 1 300px; min-width: 0; max-width: 380px; display: flex; flex-direction: column; gap: 14px; color: var(--muted); font-size: 14px; line-height: 1.55; }
+.notes h1 { font-family: var(--font-display); font-weight: 600; font-size: 22px; color: var(--fg); margin: 0; text-wrap: balance; }
+.notes h2 { font-size: 13px; letter-spacing: .08em; text-transform: uppercase; color: var(--fg); margin: 8px 0 0; }
+.notes p, .notes ul { margin: 0; }
+.notes ul { padding-left: 18px; }
+.notes .badge { align-self: flex-start; font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: var(--warn); border: 1px solid var(--warn); border-radius: 999px; padding: 3px 10px; }
+.scenarios { display: flex; flex-direction: column; gap: 6px; }
+.scenarios label { display: flex; gap: 10px; align-items: baseline; padding: 8px 10px; border-radius: 10px; background: var(--surface); border: 1px solid var(--line); cursor: pointer; }
+.scenarios label:has(input:checked) { border-color: var(--set); }
+.scenarios input { accent-color: var(--set); }
+.scenarios b { color: var(--fg); font-weight: 500; }
+.curseur { display: flex; flex-direction: column; gap: 6px; padding: 10px; border-radius: 10px; background: var(--surface); border: 1px solid var(--line); }
+.curseur b { color: var(--fg); font-weight: 500; }
+.curseur input { accent-color: var(--set); width: 100%; }
+
+/* --- barre du haut --- */
+.barre { display: flex; align-items: center; justify-content: space-between; color: var(--muted); }
+.barre .heure { font-family: var(--font-display); font-size: 30px; color: var(--fg); font-weight: 400; font-variant-numeric: tabular-nums; }
+.etats { display: flex; gap: 8px; }
+.puce { display: inline-flex; align-items: center; gap: 6px; padding: 6px 11px; border-radius: 999px; background: var(--surface); border: 1px solid var(--line); font-size: 14px; color: var(--muted); white-space: nowrap; }
+.puce[hidden] { display: none; }
+.puce.ecoute { color: var(--warn); border-color: rgba(231,181,76,.55); } .puce.ecoute i { background: var(--warn); }
+.puce i { width: 9px; height: 9px; border-radius: 50%; background: var(--ok); display: inline-block; }
+.puce.warn i { background: var(--warn); } .puce.alert { color: var(--alert); border-color: var(--alert); } .puce.alert i { background: var(--alert); }
+
+
+/* --- chaudière : titre de section + tuiles, comme les pièces --- */
+.tuiles { display: grid; grid-template-columns: repeat(12, 1fr); grid-auto-rows: 70px; gap: 8px; }   /* hauteurs fixes : rien ne bouge selon le mode */
+.l4 { grid-column: span 4; } .l3 { grid-column: span 3; } .l7 { grid-column: span 7; }
+.jauge { grid-column: span 5; grid-row: span 3; justify-content: space-between; gap: 0; padding: 10px 12px 12px; }
+.jauge svg { width: 100%; height: auto; display: block; margin-top: 2px; }
+.jauge .bas { display: flex; flex-direction: column; align-items: center; gap: 3px; text-align: center; }
+.jauge .bas span { min-height: 1.25em; white-space: nowrap; }
+.jauge .cons { font-size: 16px; color: var(--set); }
+.jauge .ctx { font-size: 13px; color: var(--muted); }
+.jauge .gf { display: none; }
+.jauge.gardefou { background: var(--alert-soft); box-shadow: inset 0 0 0 1px rgba(255,90,79,.35); justify-content: center; }
+.jauge.gardefou > :not(.gf) { display: none; }
+.jauge.gardefou .gf { display: flex; flex-direction: column; align-items: center; gap: 4px; text-align: center; }
+.jauge .gf-picto { width: 46px; height: 46px; color: var(--alert); margin-bottom: 4px; }
+.jauge .gf-titre { color: var(--alert); font-size: 18px; line-height: 1; font-weight: 600; letter-spacing: .05em; text-transform: uppercase; margin-bottom: 6px; }
+.jauge .gf-val { font-size: 40px; line-height: 1; color: var(--fg); }
+.jauge .gf-val small { font-size: 18px; color: var(--fg); font-weight: 400; margin-left: 3px; }
+.jauge .gf-ctx { font-size: 13px; color: var(--alert); margin-top: 6px; }
+.tuile { background: var(--surface); border-radius: 12px; padding: 10px 12px; min-height: 66px; box-sizing: border-box; display: flex; flex-direction: column; justify-content: center; gap: 7px; }
+.tuile .k { font-size: 13px; color: var(--muted); }
+.tuile .v { font-size: 24px; line-height: 1.1; }
+.tuile.grande .v { font-size: 32px; }
+.tuile.grande .v small { font-size: 16px; }
+.tuile .v small { font-size: 14px; color: var(--muted); font-weight: 400; }
+.tuile .k { display: flex; justify-content: space-between; gap: 6px; white-space: nowrap; }
+.tuile .k .eq { font-size: 12px; font-variant-numeric: tabular-nums; }
+.tuile .s { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tuile.inactive .v { color: var(--dim); }
+.etat { flex-direction: row; align-items: center; justify-content: flex-start; gap: 12px; }
+.etat.perime strong { color: var(--dim); }
+.etat.repos .flamme path, .etat.perime .flamme path { fill: var(--dim); animation: none; }
+.flamme { width: 30px; height: 30px; flex: 0 0 auto; }
+.etat strong { display: block; font-size: 20px; font-weight: 600; }
+.etat span { color: var(--muted); font-size: 14px; }
+
+/* --- météo --- */
+.meteo { display: grid; grid-template-columns: 1.5fr repeat(4, 1fr); gap: 8px; background: var(--surface); border-radius: 16px; padding: 10px 12px; align-items: center; margin-bottom: 8px; }
+.meteo .now { display: flex; align-items: center; gap: 12px; padding-right: 10px; border-right: 1px solid var(--line); }
+.meteo .now svg { width: 50px; height: 50px; flex: 0 0 auto; }
+.meteo .now .v { font-size: 30px; line-height: 1; }
+.meteo .now .s { font-size: 13px; color: var(--muted); margin-top: 3px; }
+.meteo .prev { display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 13px; color: var(--muted); }
+.meteo .prev svg { width: 32px; height: 32px; }
+.meteo .prev .v { font-size: 17px; color: var(--fg); }
+
+/* --- pièces : liste défilante au doigt, ligne dépliable --- */
+.titre { display: flex; justify-content: space-between; align-items: baseline; }
+.titre h2 { margin: 0; font-family: var(--font-display); font-size: 19px; font-weight: 600; letter-spacing: .02em; }
+.titre span { font-size: 13px; color: var(--muted); }
+.pieces { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; scrollbar-width: none;
+  display: flex; flex-direction: column; gap: 10px; margin: -4px -6px 0; padding: 4px 6px 18px;
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 8px, #000 calc(100% - 26px), transparent 100%);
+          mask-image: linear-gradient(to bottom, transparent 0, #000 8px, #000 calc(100% - 26px), transparent 100%); }
+.pieces::-webkit-scrollbar { display: none; }
+.piece { flex: 0 0 auto; border-radius: 16px; background: var(--surface); border: 1px solid transparent; }
+.piece.ouverte { border-color: var(--set); background: var(--surface-2); }
+.entete { display: grid; grid-template-columns: 1fr 116px 96px 140px; align-items: center; gap: 12px; width: 100%; min-height: 76px; padding: 10px 14px 10px 16px; box-sizing: border-box;
+  background: none; border: 0; color: inherit; font: inherit; text-align: left; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.entete:focus-visible { outline: 2px solid var(--set); outline-offset: -2px; border-radius: 16px; }
+.piece .nom { font-size: 20px; font-weight: 500; display: flex; align-items: center; gap: 10px; white-space: nowrap; }
+.piece .tag { font-size: 10px; letter-spacing: .08em; text-transform: uppercase; border-radius: 999px; padding: 1px 6px; border: 1px solid; }
+.piece .tag.cible { color: var(--ok); }
+.piece .tag.exclue { color: var(--muted); }
+.piece .tag.muette { color: var(--warn); }
+.piece .sous { font-size: 14px; color: var(--muted); margin-top: 2px; }
+.piece .spark { width: 116px; height: 40px; display: block; }
+.piece .t { font-size: 30px; text-align: right; }
+.piece .t small { display: block; font-family: var(--font-text); font-size: 12px; color: var(--warn); font-weight: 400; }
+.piece.horsjeu .nom, .piece.horsjeu .t { color: var(--dim); }
+.piece.horsjeu .rail b { background: var(--dim) !important; }
+.piece.horsjeu .spark { opacity: .45; }
+.ecart { display: flex; flex-direction: column; gap: 6px; }
+.ecart .rail { position: relative; height: 8px; border-radius: 4px; background: var(--line); }
+.ecart .rail b { position: absolute; top: 0; bottom: 0; border-radius: 4px; }
+.ecart .rail em { position: absolute; top: -4px; width: 2px; height: 16px; background: var(--set); left: 50%; }
+.ecart .txt { font-size: 14px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.detail { display: grid; grid-template-rows: 0fr; }
+.piece.ouverte .detail { grid-template-rows: 1fr; }
+@media (prefers-reduced-motion: no-preference) { .detail { transition: grid-template-rows .22s ease; } }
+.detail > div { overflow: hidden; }
+.detail .corps { padding: 0 16px 14px; display: flex; flex-direction: column; gap: 10px; }
+.detail svg.courbe { width: 100%; height: 130px; display: block; }
+.legende { display: flex; gap: 16px; font-size: 13px; color: var(--muted); }
+.legende i { display: inline-block; width: 18px; height: 4px; border-radius: 2px; vertical-align: middle; margin-right: 6px; }
+.faits { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.faits div { background: var(--surface); border-radius: 10px; padding: 8px 10px; display: flex; flex-direction: column; gap: 5px; }
+.faits span { font-size: 12px; color: var(--muted); }
+.faits b { font-size: 17px; font-weight: 500; font-variant-numeric: tabular-nums; }
+
+/* --- modes --- */
+.modes { flex: 0 0 auto; display: grid; grid-template-columns: repeat(3, 1fr) 1.3fr; gap: 10px; }
+.modes button { font: inherit; font-size: 19px; color: var(--fg); background: var(--surface); border: 1px solid var(--line); border-radius: 14px; min-height: 60px; padding: 8px 6px; cursor: pointer; line-height: 1.15; }
+.modes button small { display: block; font-size: 13px; color: inherit; opacity: .75; }
+.modes button[aria-pressed="true"] { background: var(--set); color: #08131a; border-color: var(--set); font-weight: 600; }
+.modes button.boost[aria-pressed="true"] { background: var(--heat); border-color: var(--heat); }
+.modes button:focus-visible { outline: 2px solid var(--fg); outline-offset: 2px; }
+
+/* --- onglets --- */
+.onglets { flex: 0 0 auto; display: grid; grid-template-columns: repeat(4, 1fr); margin: 0 -28px; border-top: 1px solid var(--line); background: #0a0f13; }
+.onglets a { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 10px 0 14px; color: var(--muted); text-decoration: none; font-size: 15px; min-height: 64px; box-sizing: border-box; }
+.onglets a svg { width: 26px; height: 26px; }
+.onglets a[aria-current="page"] { color: var(--fg); box-shadow: inset 0 3px 0 var(--set); }
+@media (prefers-reduced-motion: no-preference) { .flamme path { transform-origin: 50% 90%; animation: vacille 2.4s ease-in-out infinite; } }
+@keyframes vacille { 50% { transform: scaleY(.9) scaleX(1.04); } }
+</style>
+
+<div class="page">
+  <div class="cadre" id="cadre">
+    <div class="ecran" id="ecran">
+      <div class="barre">
+        <span class="heure" id="heure">14:32</span>
+        <div class="etats">
+          <span class="puce" id="p-tado"><i></i><span>tado 5/5</span></span>
+          <span class="puce" id="p-ofv"><i></i><span>Chaudière</span></span>
+          <span class="puce" id="p-meteo"><i></i><span>Météo</span></span>
+          <span class="puce ecoute" id="p-ecoute" hidden><i></i><span>Écoute seule</span></span>
+        </div>
+      </div>
+
+
+      <div class="titre"><h2>Chaudière</h2><span id="source">OFV · Connect émulé</span></div>
+      <div class="tuiles">
+        <div class="tuile jauge" id="t-jauge">
+          <span class="k" id="jaugeTitre">Ambiance envoyée</span>
+          <svg viewBox="0 0 260 150" aria-hidden="true" id="jauge"></svg>
+          <div class="bas"><span class="cons num" id="jaugeCons">consigne 20,0 °C</span><span class="ctx" id="jaugeCtx">Chambre 1 (cible)</span></div>
+          <div class="gf" id="gf">
+            <svg class="gf-picto" viewBox="0 0 24 24" aria-hidden="true"><path d="M10.3 4.2 2.6 17.5A2 2 0 0 0 4.3 20.5h15.4a2 2 0 0 0 1.7-3L13.7 4.2a2 2 0 0 0-3.4 0Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M12 9.5v4.2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><circle cx="12" cy="16.9" r="1.1" fill="currentColor"/></svg>
+            <div class="gf-titre">Consigne de repli</div>
+            <div class="gf-val num" id="gfVal">20,0<small>°C</small></div>
+            <span class="gf-ctx">aucun tado depuis 34 min</span>
+          </div>
+        </div>
+        <div class="tuile etat l7" id="etat">
+          <svg class="flamme" viewBox="0 0 24 24" aria-hidden="true"><path fill="var(--heat)" d="M12 2c1 3.5 5 5.6 5 10.3A5 5 0 0 1 12 17.5a5 5 0 0 1-5-5.2c0-2 1-3.4 2-4.5.3 1.6 1.2 2.6 2.2 2.9C11 8.4 11.2 5 12 2Zm0 20a3.6 3.6 0 0 1-3.6-3.5h7.2A3.6 3.6 0 0 1 12 22Z"/></svg>
+          <div><strong id="etatTitre">En chauffe</strong><span id="etatSous">dernier échange radio 14:30:30</span></div>
+        </div>
+        <div class="tuile connect l4" id="t-gaz"><span class="k">Gaz 24 h<span class="eq">≈ 110 kWh</span></span><span class="v num">10,2 <small>m³</small></span></div>
+        <div class="tuile connect l3" id="t-ecs"><span class="k">Eau chaude</span><span class="v num">51 <small>°C</small></span></div>
+        <div class="tuile connect l4" id="t-dep"><span class="k">Départ</span><span class="v num">42 <small>°C</small></span></div>
+        <div class="tuile connect l3" id="t-pre"><span class="k">Pression</span><span class="v num">1,5 <small>bar</small></span></div>
+      </div>
+
+      <div class="meteo" id="meteo"></div>
+
+      <div class="titre"><h2>Pièces</h2><span id="nbPieces"></span></div>
+      <div class="pieces" id="pieces"></div>
+
+      <div class="modes" id="modes">
+        <button type="button" data-mode="auto" aria-pressed="true">Auto<small>sync tado°</small></button>
+        <button type="button" data-mode="horsgel" aria-pressed="false">Hors gel<small>7,0 °C</small></button>
+        <button type="button" data-mode="arret" aria-pressed="false">Arrêt<small>été</small></button>
+        <button type="button" data-mode="boost" class="boost" aria-pressed="false">Boost<small id="boostTxt">30 min</small></button>
+      </div>
+
+      <nav class="onglets" aria-label="Pages">
+        <a href="#" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 3 2 11h3v9h5v-6h4v6h5v-9h3L12 3Z"/></svg>Accueil</a>
+        <a href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M3 3v18h18M7 15l4-5 3 3 5-7"/></svg>Historique</a>
+        <a href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M19.4 13a7.6 7.6 0 0 0 0-2l2.1-1.6-2-3.4-2.5 1a7.4 7.4 0 0 0-1.7-1L15 3.3h-4l-.4 2.7a7.4 7.4 0 0 0-1.7 1l-2.5-1-2 3.4L6.6 11a7.6 7.6 0 0 0 0 2l-2.1 1.6 2 3.4 2.5-1c.5.4 1.1.8 1.7 1l.4 2.7h4l.4-2.7c.6-.2 1.2-.6 1.7-1l2.5 1 2-3.4L19.4 13ZM13 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7Z" transform="translate(-1 0)"/></svg>Réglages</a>
+        <a href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M3 12h4l3-8 4 16 3-8h4"/></svg>Diagnostic</a>
+      </nav>
+    </div>
+  </div>
+
+  <aside class="notes">
+    <span class="badge">Maquette · données d'exemple</span>
+    <h1>Écran d'accueil (PG-01)</h1>
+    <p>Taille réelle du Touch Display 2 en portrait (720 × 1280), réduite pour tenir ici. Même page sur l'écran du coffret et depuis un téléphone. Relevés tado du 18/11 ; chaudière, Connect, météo et courbes inventés.</p>
+
+    <h2>Scénarios à essayer</h2>
+    <div class="scenarios" id="scenarios">
+      <label><input type="radio" name="sc" value="p2" checked><span><b>P2 · émission</b> — cas nominal : l'ambiance calculée est envoyée, Connect actif</span></label>
+      <label><input type="radio" name="sc" value="repos"><span><b>P2 · au repos</b> — toutes les pièces au-dessus de leur consigne, la chaudière ne chauffe pas</span></label>
+      <label><input type="radio" name="sc" value="p1"><span><b>P1 · écoute seule</b> — la chaudière suit encore le vrai satellite, Connect inactif</span></label>
+      <label><input type="radio" name="sc" value="muette"><span><b>Pièce muette</b> — Chambre 1 sans nouvelles depuis 42 min, ignorée (REG-05, IHM-04)</span></label>
+      <label><input type="radio" name="sc" value="exclue"><span><b>Pièce exclue</b> — Couloir exclu dans les Réglages (REG-02b)</span></label>
+      <label><input type="radio" name="sc" value="gardefou"><span><b>Garde-fou</b> — plus aucun tado (GF-01)</span></label>
+      <label><input type="radio" name="sc" value="ofv"><span><b>Lien chaudière perdu</b> — plus de MQTT depuis OFV (GF-04)</span></label>
+    </div>
+    <label class="curseur"><span>Décaler toutes les températures : <b id="decalTxt">0,0 °C</b></span>
+      <input type="range" id="decal" min="-4" max="4" step="0.1" value="0"></label>
+
+    <h2>Règles affichées</h2>
+    <ul>
+      <li><b style="color:var(--fg)">Pièce cible</b> : la plus en retard sur sa consigne tado, hors pièces muettes ou exclues. La chaudière reçoit sa consigne et une ambiance = consigne − retard (borné −3 / +5).</li>
+      <li><b style="color:var(--fg)">Chaudière</b> : état et dernier échange radio, ambiance et consigne envoyées (en P1 : calculées, comparées à ce que voit la chaudière) ; gaz 24 h (m³ / ≈ kWh), eau chaude, départ, pression par l'émulation Frisquet Connect (CON-01 à 04, émission).</li>
+      <li><b style="color:var(--fg)">Météo</b> : Open-Meteo, conditions actuelles et prévision (EXT-01).</li>
+      <li><b style="color:var(--fg)">Pièces</b> : liste qui défile au doigt (le haut de l'écran, les modes et les onglets restent fixes). Chaque ligne porte un mini-historique 24 h ; toucher une ligne la déplie (courbe détaillée, humidité, dernière mesure, durée de chauffe, pile), toucher à nouveau la replie.</li>
+      <li>Toute valeur périmée est grisée avec son âge (IHM-04). Écoute seule : pastille orange dans la barre du haut. Garde-fou : la tuile de la jauge devient une alerte.</li>
+    </ul>
+  </aside>
+</div>
+
+<script>
+(function () {
+  const fr = (v, d = 1) => v.toFixed(d).replace(".", ",");
+  const BASE = [
+    { nom: "Bureau", t: 19.9, c: 20.0, h: 59.5 },
+    { nom: "Couloir", t: 19.3, c: 19.0, h: 55 },
+    { nom: "Chambre 1", t: 18.3, c: 20.0, h: 58 },
+    { nom: "Chambre 2", t: 19.1, c: 20.0, h: 54 },
+    { nom: "Chambre 3", t: 18.6, c: 20.0, h: 57 },
+    { nom: "Salon", t: 19.6, c: 20.0, h: 52 },
+    { nom: "Cuisine", t: 20.4, c: 19.0, h: 61 },
+  ];
+  const REPLI = 20.0, HORSGEL = 7.0;
+  let ouverte = 2, mode = "auto", scenario = "p2", boostReste = 30, decal = 0;
+
+  // ---- pictos météo (codes WMO d'Open-Meteo regroupés)
+  const P = {
+    soleil: `<svg viewBox="0 0 48 48"><circle cx="24" cy="24" r="9" fill="var(--sun)"/><g stroke="var(--sun)" stroke-width="3" stroke-linecap="round"><path d="M24 5v5M24 38v5M5 24h5M38 24h5M10.6 10.6l3.5 3.5M33.9 33.9l3.5 3.5M10.6 37.4l3.5-3.5M33.9 14.1l3.5-3.5"/></g></svg>`,
+    eclaircies: `<svg viewBox="0 0 48 48"><circle cx="18" cy="17" r="8" fill="var(--sun)"/><g stroke="var(--sun)" stroke-width="3" stroke-linecap="round"><path d="M18 3v3M5 17h3M8.8 7.8l2.1 2.1M27.2 7.8l-2.1 2.1"/></g><path d="M15 40h20a8 8 0 0 0 0-16 11 11 0 0 0-21 3 6.5 6.5 0 0 0 1 13Z" fill="#c9d3dc"/></svg>`,
+    nuages: `<svg viewBox="0 0 48 48"><path d="M13 38h22a9 9 0 0 0 0-18 12 12 0 0 0-23 3.5A7.3 7.3 0 0 0 13 38Z" fill="#c9d3dc"/></svg>`,
+    pluie: `<svg viewBox="0 0 48 48"><path d="M13 30h22a8.5 8.5 0 0 0 0-17 11.5 11.5 0 0 0-22 3.3A6.9 6.9 0 0 0 13 30Z" fill="#9fb0bf"/><g stroke="var(--set)" stroke-width="3" stroke-linecap="round"><path d="M16 35l-2 6M24 35l-2 6M32 35l-2 6"/></g></svg>`,
+    nuit: `<svg viewBox="0 0 48 48"><path d="M30 6a13 13 0 1 0 12 18A11 11 0 0 1 30 6Z" fill="#d8e0e8"/><path d="M11 42h16a6.5 6.5 0 0 0 0-13 9 9 0 0 0-17 2.6A5.3 5.3 0 0 0 11 42Z" fill="#9fb0bf"/></svg>`,
+  };
+  function meteo() {
+    const prev = [["17 h", "pluie", "6°"], ["20 h", "nuages", "5°"], ["23 h", "nuit", "3°"], ["Demain", "eclaircies", "2° / 9°"]];
+    document.getElementById("meteo").innerHTML =
+      `<div class="now">${P.nuages}<div><div class="v num">6,2 °C</div><div class="s">Couvert · 14:15</div></div></div>` +
+      prev.map(([q, p, v]) => `<div class="prev">${q}${P[p]}<span class="v num">${v}</span></div>`).join("");
+  }
+
+  // ---- mise à l'échelle de l'écran 720 × 1280
+  const cadre = document.getElementById("cadre"), ecran = document.getElementById("ecran");
+  function ajuster() {
+    const dispo = Math.min(document.body.clientWidth - 24, 720);
+    const s = Math.min(dispo / 720, (window.innerHeight - 60) / 1280, 1);
+    const k = Math.max(s, 0.3);
+    ecran.style.transform = `scale(${k})`;
+    cadre.style.width = 720 * k + "px";
+    cadre.style.height = 1280 * k + "px";
+  }
+  window.addEventListener("resize", ajuster);
+  ajuster();
+
+  // ---- horloge
+  const h = document.getElementById("heure");
+  function horloge() { h.textContent = new Date().toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" }); }
+  horloge(); setInterval(horloge, 15000);
+
+  // ---- état des pièces selon le scénario
+  function pieces() {
+    return BASE.map((p, i) => {
+      const q = { ...p, i, age: 1, exclue: false };
+      if (scenario === "repos") q.t = p.c + 0.3 + (i % 3) * 0.2;
+      q.t = Math.round((q.t + decal) * 10) / 10;
+      if (scenario === "muette" && p.nom === "Chambre 1") q.age = 42;
+      if (scenario === "exclue" && p.nom === "Couloir") q.exclue = true;
+      if (scenario === "gardefou") q.age = 34 + i;
+      q.fraiche = q.age <= 30;
+      q.enJeu = q.fraiche && !q.exclue;
+      return q;
+    });
+  }
+
+  // ---- calcul (REG-02 à REG-05, MOD-01 à 04, GF-01)
+  function calculer(Ps) {
+    const jeu = Ps.filter(p => p.enJeu);
+    if (mode === "arret") return { arret: true };
+    if (jeu.length === 0) return { cons: REPLI, amb: REPLI, gardefou: true, cible: null };
+    if (mode === "horsgel") {
+      const froide = jeu.reduce((a, b) => (b.t < a.t ? b : a));
+      return { cons: HORSGEL, amb: froide.t, cible: froide.i };
+    }
+    const c = jeu.reduce((a, b) => (b.c - b.t > a.c - a.t ? b : a));
+    const def = Math.min(Math.max(c.c - c.t, -3), 5);
+    if (mode === "boost") return { cons: c.c, amb: c.c - 5, cible: c.i, boost: true };
+    return { cons: c.c, amb: Math.round((c.c - def) * 10) / 10, cible: c.i };
+  }
+
+
+  // ---- série 24 h simulée (consigne tado 20 de 6 h à 22 h, 17 la nuit)
+  function serie(p) {
+    const pts = [], now = new Date().getHours() + new Date().getMinutes() / 60;
+    let t = p.t - 0.8;
+    for (let k = 0; k <= 96; k++) {
+      const heure = (now - 24 + k / 4 + 48) % 24;
+      const cons = heure >= 6 && heure < 22 ? p.c : 17;
+      const chauffe = t < cons - 0.15;
+      t += chauffe ? 0.09 : -0.035;
+      t += Math.sin(k * 1.7 + p.c + p.i) * 0.012;
+      pts.push({ k, cons, t, chauffe });
+    }
+    const dec = p.t - pts[pts.length - 1].t;
+    pts.forEach(q => q.t += dec * q.k / 96);
+    return pts;
+  }
+  // courbe : W × H, axes facultatifs ; chauffe en bande fine sous la courbe
+  function courbe(p, s, W, H, axes) {
+    const PAD = axes ? 26 : 2, BAS = axes ? H - 30 : H - 2;
+    const vals = s.flatMap(q => [q.t, q.cons]);
+    const Y0 = axes ? 16 : Math.min(...vals) - .2, Y1 = axes ? 22 : Math.max(...vals) + .2;
+    const x = k => PAD + k / 96 * (W - PAD - (axes ? 6 : 4)), y = v => 3 + (Y1 - v) / (Y1 - Y0) * (BAS - 6);
+    let g = "";
+    if (axes) for (let v = 16; v <= 22; v += 2) g += `<line x1="${PAD}" x2="${W - 6}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)" stroke-width="1"/><text x="2" y="${y(v) + 4}" fill="var(--muted)" font-size="11" font-family="Inter">${v}</text>`;
+    let bandes = "", debut = null;
+    const hb = 6, yb = BAS + 5;
+    if (axes) s.forEach((q, i) => {
+      if (q.chauffe && debut === null) debut = i;
+      if ((!q.chauffe || i === s.length - 1) && debut !== null) { bandes += `<rect x="${x(debut)}" y="${yb}" width="${Math.max(x(i) - x(debut), 2)}" height="${hb}" rx="${hb / 2}" fill="var(--heat)"/>`; debut = null; }
+    });
+    const fin = p.fraiche ? 96 : 96 - Math.round(p.age / 15);
+    const ligne = f => s.filter(q => q.k <= fin).map((q, i) => `${i ? "L" : "M"}${x(q.k).toFixed(1)} ${y(f(q)).toFixed(1)}`).join(" ");
+    const coul = p.fraiche ? "var(--fg)" : "var(--dim)";
+    const heures = axes ? [-24, -18, -12, -6, 0].map((dh, i) => `<text x="${x(i * 24)}" y="${H - 2}" fill="var(--muted)" font-size="11" text-anchor="${i === 0 ? "start" : i === 4 ? "end" : "middle"}" font-family="Inter">${dh === 0 ? "maint." : dh + " h"}</text>`).join("") : "";
+    return `<svg class="${axes ? "courbe" : "spark"}" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true">` + g + bandes +
+      `<path d="${ligne(q => q.cons)}" stroke="var(--set)" stroke-opacity="${axes ? 1 : .45}" stroke-width="${axes ? 2 : 1.5}" fill="none" stroke-dasharray="${axes ? "6 5" : "none"}" vector-effect="non-scaling-stroke"/>` +
+      `<path d="${ligne(q => q.t)}" stroke="${coul}" stroke-width="${axes ? 2.4 : 2}" fill="none" vector-effect="non-scaling-stroke"/>` +
+      (axes ? `<circle cx="${x(fin)}" cy="${y(s[fin].t)}" r="5" fill="${coul}"/>` : "") + heures + `</svg>`;
+  }
+
+  // ---- jauge demi-cercle 14 → 24 °C : remplissage jusqu'à l'ambiance, retard (ambiance → consigne) en couleur de chauffe,
+  //      repère de consigne ; la valeur au centre est l'ambiance, la consigne n'est écrite qu'une fois, sous la jauge.
+  function jauge(amb, cons, gardefou) {
+    const T0 = 14, T1 = 24, CX = 130, CY = 132, R = 106;
+    const ang = v => Math.PI * (1 - (Math.min(Math.max(v, T0), T1) - T0) / (T1 - T0));
+    const pt = (a, r = R) => [CX + r * Math.cos(a), CY - r * Math.sin(a)];
+    const arc = (v0, v1) => { const [x0, y0] = pt(ang(v0)), [x1, y1] = pt(ang(v1)); return `M${x0.toFixed(1)} ${y0.toFixed(1)} A${R} ${R} 0 0 1 ${x1.toFixed(1)} ${y1.toFixed(1)}`; };
+    let s = `<path d="${arc(T0, T1)}" stroke="var(--line)" stroke-width="12" fill="none" stroke-linecap="round"/>`;
+    if (amb !== null) {
+      s += `<path d="${arc(T0, amb)}" stroke="#5d6d7b" stroke-width="12" fill="none" stroke-linecap="round"/>`;
+      if (cons !== null && Math.abs(cons - amb) >= .05) {
+        const [a, b] = amb < cons ? [amb, cons] : [cons, amb];
+        s += `<path d="${arc(a, b)}" stroke="${gardefou ? "var(--alert)" : amb < cons ? "var(--heat)" : "var(--set)"}" stroke-width="12" fill="none"/>`;
+      }
+      s += `<text x="${CX}" y="${CY - 14}" text-anchor="middle" fill="var(--fg)" font-family="Inter" font-weight="500" font-size="44" style="font-variant-numeric:tabular-nums">${fr(amb)}<tspan font-size="20" fill="var(--muted)" font-weight="400" dx="3">°C</tspan></text>`;
+    } else {
+      s += `<text x="${CX}" y="${CY - 18}" text-anchor="middle" fill="var(--fg)" font-family="Inter" font-weight="500" font-size="34">Arrêt</text>`;
+    }
+    if (cons !== null) {
+      const a = ang(cons), [x0, y0] = pt(a, R - 13), [x1, y1] = pt(a, R + 13);
+      s += `<line x1="${x0.toFixed(1)}" y1="${y0.toFixed(1)}" x2="${x1.toFixed(1)}" y2="${y1.toFixed(1)}" stroke="var(--set)" stroke-width="4" stroke-linecap="round"/>`;
+    }
+    s += `<text x="${CX - R}" y="${CY + 16}" text-anchor="middle" fill="var(--muted)" font-family="Inter" font-size="12">${T0}</text><text x="${CX + R}" y="${CY + 16}" text-anchor="middle" fill="var(--muted)" font-family="Inter" font-size="12">${T1}</text>`;
+    document.getElementById("jauge").innerHTML = s;
+  }
+
+  // ---- lignes pièces : en-tête (nom, mini-historique, température, retard) + détail dépliable
+  const liste = document.getElementById("pieces");
+  function tuiles(Ps, cible) {
+    liste.innerHTML = "";
+    document.getElementById("nbPieces").textContent = `${Ps.length} pièces`;
+    Ps.forEach(p => {
+      const d = p.c - p.t, s = serie(p), el = document.createElement("div");
+      el.className = "piece" + (p.i === ouverte ? " ouverte" : "") + (p.enJeu ? "" : " horsjeu");
+      const larg = Math.min(Math.abs(d) / 2, 1) * 50;
+      const barre = d > 0 ? `left:${50 - larg}%;width:${larg}%;background:var(--heat)` : `left:50%;width:${larg}%;background:var(--set)`;
+      let tag = "";
+      if (p.i === cible && mode !== "arret") tag = '<span class="tag cible">cible</span>';
+      if (p.exclue) tag = '<span class="tag exclue">exclue</span>';
+      else if (!p.fraiche) tag = '<span class="tag muette">muette</span>';
+      const age = p.fraiche ? "" : `<small>il y a ${p.age} min</small>`;
+      const chauffe = s.filter(q => q.chauffe).length * 15, hh = Math.floor(chauffe / 60), mm = chauffe % 60;
+      el.innerHTML = `<button type="button" class="entete" aria-expanded="${p.i === ouverte}">
+          <div><div class="nom">${p.nom}${tag}</div><div class="sous">consigne ${fr(p.c)} °C · ${fr(p.h, 0)} %</div></div>
+          ${courbe(p, s, 116, 40, false)}
+          <div class="t num">${fr(p.t)}°${age}</div>
+          <div class="ecart"><div class="rail"><b style="${barre}"></b><em></em></div>
+          <div class="txt">${p.exclue ? "hors calcul" : !p.fraiche ? "ignorée" : d > 0.05 ? "manque " + fr(d) + " °C" : d < -0.05 ? "+" + fr(-d) + " °C au-dessus" : "à la consigne"}</div></div>
+        </button>
+        <div class="detail"><div><div class="corps">
+          ${courbe(p, s, 600, 130, true)}
+          <div class="legende"><span><i style="background:var(--fg)"></i>température</span><span><i style="background:var(--set)"></i>consigne tado</span><span><i style="background:var(--heat);height:6px"></i>chaudière en chauffe</span></div>
+          <div class="faits">
+            <div><span>Humidité</span><b>${fr(p.h, 0)} %</b></div>
+            <div><span>Dernière mesure</span><b>${p.fraiche ? "il y a 1 min" : "il y a " + p.age + " min"}</b></div>
+            <div><span>Chauffe 24 h</span><b>${hh} h ${String(mm).padStart(2, "0")}</b></div>
+            <div><span>Pile tado</span><b>OK</b></div>
+          </div>
+        </div></div></div>`;
+      el.querySelector(".entete").addEventListener("click", () => {
+        ouverte = ouverte === p.i ? null : p.i;
+        [...liste.children].forEach((c, j) => { c.classList.toggle("ouverte", j === ouverte); c.querySelector(".entete").setAttribute("aria-expanded", String(j === ouverte)); });
+        if (ouverte !== null) requestAnimationFrame(() => setTimeout(() => liste.children[p.i].scrollIntoView({ block: "nearest", behavior: "smooth" }), 240));
+      });
+      liste.appendChild(el);
+    });
+  }
+
+  function puce(id, txt, etat) {
+    const el = document.getElementById(id);
+    el.className = "puce" + (etat ? " " + etat : "");
+    el.querySelector("span").textContent = txt;
+  }
+  function tuile(id, val, unite, sous, inactive, eq) {
+    const el = document.getElementById(id);
+    el.classList.toggle("inactive", !!inactive);
+    el.querySelector(".v").innerHTML = `${val} <small>${unite}</small>`;
+    const k = el.querySelector(".k"), e = k.querySelector(".eq");
+    if (eq) { if (e) e.textContent = eq; else k.insertAdjacentHTML("beforeend", `<span class="eq">${eq}</span>`); } else if (e) e.remove();
+    let s = el.querySelector(".s");
+    if (sous) { if (!s) { s = document.createElement("span"); s.className = "s"; el.appendChild(s); } s.textContent = sous; }
+    else if (s) s.remove();
+  }
+
+  // ---- rendu global
+  function maj() {
+    const Ps = pieces(), r = calculer(Ps);
+    const fraiches = Ps.filter(p => p.fraiche).length;
+    const ecoute = scenario === "p1";
+    const ofvPerdu = scenario === "ofv";
+
+    puce("p-tado", `tado ${fraiches}/${Ps.length}`, fraiches === Ps.length ? "" : fraiches === 0 ? "alert" : "warn");
+    puce("p-ofv", "Chaudière", ofvPerdu ? "alert" : "");
+    puce("p-meteo", "Météo", "");
+    document.getElementById("p-ecoute").hidden = !ecoute;
+    document.getElementById("t-jauge").classList.toggle("gardefou", !!r.gardefou);
+
+    // chaudière : état, ambiance et consigne (calculées en P1, envoyées en P2 ; OFV-02), données Connect (CON-03)
+    const vue = ecoute ? { amb: 19.4, cons: 19.5 } : r.arret ? { amb: null, cons: null } : { amb: r.amb, cons: r.cons };
+    const enChauffe = ecoute ? true : !r.arret && (r.boost || vue.amb < vue.cons);
+    const et = document.getElementById("etat");
+    et.className = "tuile etat l7" + (ofvPerdu ? " perime" : enChauffe ? "" : " repos");
+    document.getElementById("etatTitre").textContent = ofvPerdu ? "État inconnu" : enChauffe ? "En chauffe" : "Au repos";
+    document.getElementById("etatSous").textContent = ofvPerdu ? "dernier échange radio il y a 12 min (14:20:30)" : "dernier échange radio 14:30:30";
+    const cible = r.cible !== null && r.cible !== undefined ? Ps[r.cible].nom : "";
+    let ctx;
+    if (r.arret) ctx = "chauffage coupé";
+    else if (ecoute) ctx = `vue chaudière : ${fr(vue.amb)} pour ${fr(vue.cons)}`;
+    else if (r.gardefou) ctx = "garde-fou · consigne de repli";
+    else if (mode === "horsgel") ctx = `hors gel · ${cible}, la plus froide`;
+    else if (r.boost) ctx = `boost · reste ${boostReste} min · ${cible}`;
+    else if (r.cons - r.amb > 0.05) ctx = `${cible} (cible) · retard ${fr(r.cons - r.amb)} °C`;
+    else if (r.amb - r.cons > 0.05) ctx = `${cible} (cible) · ${fr(r.amb - r.cons)} °C au-dessus`;
+    else ctx = `${cible} (cible) · à la consigne`;
+    document.getElementById("jaugeTitre").textContent = ecoute ? "Ambiance calculée" : "Ambiance envoyée";
+    document.getElementById("jaugeCons").textContent = r.arret ? "consigne —" : `consigne ${fr(r.cons)} °C`;
+    document.getElementById("jaugeCtx").textContent = ctx;
+    jauge(r.arret ? null : r.amb, r.arret ? null : r.cons, r.gardefou);
+    const connect = !ecoute;
+    const ci = !connect || ofvPerdu;
+    // valeurs Connect d'exemple cohérentes avec l'état : départ selon le retard, gaz selon le besoin du jour
+    const retard = r.arret ? 0 : Math.max(r.cons - r.amb, 0);
+    const depart = enChauffe ? Math.round(Math.min(32 + retard * 6, 65)) : 27;
+    const gaz = r.arret ? 0.9 : Math.max(2.4 + retard * 4.6, 2.4), kwh = Math.round(gaz * 10.8);
+    tuile("t-gaz", connect ? fr(gaz) : "—", "m³", connect ? "" : "Connect inactif", ci, connect ? `≈ ${kwh} kWh` : "");
+    tuile("t-ecs", connect ? "51" : "—", "°C", connect ? "" : "Connect inactif", ci);
+    tuile("t-dep", connect ? String(depart) : "—", "°C", connect ? "" : "Connect inactif", ci);
+    tuile("t-pre", connect ? "1,5" : "—", "bar", connect ? "" : "Connect inactif", ci);
+    document.getElementById("source").textContent = connect ? "OFV · Connect émulé" : "OFV · écoute";
+
+    const defil = liste.scrollTop;
+    tuiles(Ps, r.cible);
+    liste.scrollTop = defil;
+    document.getElementById("boostTxt").textContent = mode === "boost" ? `reste ${boostReste} min` : "30 min";
+  }
+
+  document.querySelectorAll("[data-mode]").forEach(b => b.addEventListener("click", () => {
+    mode = b.dataset.mode === mode && mode === "boost" ? "auto" : b.dataset.mode;
+    if (mode === "boost") boostReste = 30;
+    document.querySelectorAll("[data-mode]").forEach(o => o.setAttribute("aria-pressed", o.dataset.mode === mode ? "true" : "false"));
+    maj();
+  }));
+  document.querySelectorAll("#scenarios input").forEach(i => i.addEventListener("change", () => { scenario = i.value; maj(); }));
+  document.getElementById("decal").addEventListener("input", e => {
+    decal = Number(e.target.value);
+    document.getElementById("decalTxt").textContent = (decal > 0 ? "+" : decal < 0 ? "−" : "") + fr(Math.abs(decal)) + " °C";
+    maj();
+  });
+  meteo();
+  maj();
+})();
+</script>

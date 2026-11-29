@@ -30,8 +30,8 @@ Détails : [docs/architecture.md](docs/architecture.md). Ancienne carte maison e
 | `ofv/` | firmware du Heltec : correctif local + script de mise à jour de l'amont ([docs/ofv.md](docs/ofv.md)) |
 | `outils/matter/` | test de lecture des tado X (`lire_thermostat.mjs`), fabric « frisquet » déjà appairé |
 | `deploiement/pi/` | procédure d'installation, service systemd, mosquitto, kiosk |
-| `specifications/` | cahier des charges v1 validé (questions tranchées dans `99-questions-ouvertes.md`) |
-| `docs/` | architecture, matériel, protocole radio, Matter/tado, OFV, maquettes |
+| `specifications/` | cahier des charges v1 validé (questions tranchées dans `99-questions-ouvertes.md`), maquettes HTML dans `maquettes/` |
+| `docs/` | architecture, matériel, protocole radio, Matter/tado, OFV |
 
 ## Commandes
 
@@ -71,8 +71,8 @@ Aperçu dans le navigateur intégré : `.claude/launch.json` (`app-dev` sur 5173
     réseau (IHM-07 à 09), pages Historique, Réglages (CFG-01 à 09 : réseau, appairage Matter, sauvegarde…), Diagnostic ;
   - déploiement sur le Pi à réception (EXP-01 à 04), export / import (EXP-06).
 - À faire **P2 (émission, sur demande explicite)** : envoi ambiance / consigne / mode confort permanent (REG-07, OFV-03),
-  republication 5 min (OFV-05), correctif OFV de repli après 30 min sans message (GF-04, OFV-06), procédure de secours (EXP-07).
-- **P3** : sonde extérieure émulée (EXT-03), mesures chaudière (Connect), export CSV, publication MQTT pour la domotique.
+  republication 5 min (OFV-05), correctif OFV de repli après 30 min sans message (GF-04, OFV-06), procédure de secours (EXP-07), Frisquet Connect émulé (CON-01 à 03).
+- **P3** : sonde extérieure émulée (EXT-03), export CSV, publication MQTT pour la domotique.
 - Hypothèses radio ouvertes et historique des captures : [docs/protocole-frisquet.md](docs/protocole-frisquet.md).
 
 ## Matériel et données de référence

@@ -25,7 +25,7 @@ Remplace la carte passerelle maison (ESP32-S3 + SX1262 + RP2350, archivée sous 
   `frisquet/z1/temperatureAmbiante/set` (satellite virtuel = **émission**, désactivée par défaut : `OFV_ECRITURE=0`).
   Sujets : [ofv.md](ofv.md).
 - **Interface** : une seule application web, servie par le même processus ; kiosk sur l'écran 5" (720 × 1280 portrait),
-  accessible depuis le réseau. Maquette de référence : [maquettes/accueil.html](maquettes/accueil.html).
+  accessible depuis le réseau. Maquettes : [specifications/maquettes/](../specifications/maquettes/accueil.html).
 - **Secours** : le satellite d'origine garde son identifiant ; si la passerelle tombe, on remet ses piles.
 
 ## Pistes

@@ -2,7 +2,7 @@
 
 Une seule application web, servie par le processus de l'app : **kiosk** Chromium sur le Touch Display 2 (720 × 1280
 portrait) et **navigateurs du réseau local** (téléphone, Mac) sur `http://frisquet.local:8080`. Mise à jour en direct
-(WebSocket). Référence visuelle : [docs/maquettes/accueil.html](../docs/maquettes/accueil.html).
+(WebSocket). Maquettes : [maquettes/](maquettes/accueil.html).
 
 ## 3.1 Généralités
 
@@ -12,7 +12,7 @@ portrait) et **navigateurs du réseau local** (téléphone, Mac) sur `http://fri
 | IHM-02 | Même page sur l'écran et sur le réseau, adaptée en largeur (téléphone portrait, Mac). | P1 | Acquis |
 | IHM-03 | Utilisable au doigt sur l'écran 5" : cibles ≥ 48 px, pas de survol nécessaire. | P1 | Acquis |
 | IHM-04 | Valeur périmée (lien perdu, pièce muette) affichée grisée avec son âge, jamais comme si elle était fraîche. | P1 | Acquis |
-| IHM-05 | Bandeau permanent si l'app est en **écoute seule** (P1) ou en **garde-fou**. | P1 | Acquis |
+| IHM-05 | **Écoute seule** (P1) : pastille orange « Écoute seule » dans la barre du haut, au format des pastilles tado / chaudière / météo, sans texte explicatif. **Garde-fou** : la tuile de la jauge est remplacée par une alerte (durée sans tado, consigne de repli). Pas de bandeau. | P1 | Acquis |
 | IHM-06 | Écran du coffret : **s'éteint après 5 min sans toucher** (délai réglable dans la page Réglages), à toute heure ; **un tap le rallume**. Ce tap de réveil ne déclenche aucune action. | P1 | Acquis (Q8) |
 | IHM-06b | Sur alerte (garde-fou, lien perdu), l'écran se rallume seul et son **rétroéclairage pulse lentement** pour attirer l'attention, jusqu'à un tap ou la fin de l'alerte ; puis veille normale. | P1 | Acquis |
 | IHM-07 | Accès réseau : **lecture libre**, **actions protégées par un code** (changement de mode, boost, réglages, exclusion de pièce). L'écran du coffret (connexion depuis `localhost`) n'a pas besoin du code. Jamais exposé sur Internet. | P1 | Acquis (Q7) |
@@ -23,7 +23,7 @@ portrait) et **navigateurs du réseau local** (téléphone, Mac) sur `http://fri
 
 | Id | Page | Contenu | Phase | Statut |
 |---|---|---|---|---|
-| PG-01 | **Accueil** | état des liens (PoE, radio, tado n/5), ambiance envoyée + consigne, chaudière (chauffe / repos, eau visée), extérieur, mode, explication du calcul (« Chambre 1, la plus en retard : 18,3 pour 20,0 »), tuiles pièces (température, consigne, humidité, déficit, âge), courbe 24 h de la pièce touchée, boutons de mode, dernier échange radio, état du garde-fou | P1 | Acquis (maquette) |
+| PG-01 | **Accueil** ([maquette validée le 2026-11-29](maquettes/accueil.html)) | pastilles d'état (tado n/N, chaudière, météo, écoute seule) ; section **Chaudière** en tuiles, sans cadre, comme la section Pièces : **jauge demi-cercle** (ambiance envoyée au centre — « calculée » en P1 —, repère de consigne, **retard ambiance → consigne en couleur de chauffe**, consigne écrite une seule fois dessous avec la pièce cible ; en P1, ce que voit la chaudière), état et dernier échange radio, tuiles Connect (CON-03) ; **météo** actuelle et prévision avec pictos (EXT-01) ; **liste des pièces défilante au doigt** (le haut de l'écran, les modes et les onglets restent fixes), une ligne par pièce : nom, consigne, humidité, **mini-historique 24 h**, température, retard, âge, étiquette **« cible »** sur la pièce pilote ; **toucher une ligne la déplie** (courbe 24 h avec consigne et chauffe en bande, humidité, dernière mesure, durée de chauffe, pile), toucher à nouveau la replie ; modes (Auto « sync tado° », Hors gel, Arrêt, Boost) ; onglets Accueil / Historique / Réglages / Diagnostic. Une seule police pour toutes les températures ; couleur de chauffe `#cb7415`. | P1 | Acquis (maquette) |
 | PG-02 | **Historique** | courbes par pièce et chaudière sur 24 h / 7 j / 30 j (détail minute), puis mois / saison / année (horaire), jusqu'à 2 ans | P1 | Acquis |
 | PG-03 | **Réglages**, par rubriques (détail en 3.3) : Régulation, Écran, Extérieur (Open-Meteo), Réseau, Pièces Matter, Code, Sauvegarde, Stockage | P1 | Acquis |
 | PG-04 | **Diagnostic** | état Matter (nœuds, dernière remontée), MQTT, OFV (sujets reçus, dernier échange), version de l'app, journal des événements | P1 | Acquis |
