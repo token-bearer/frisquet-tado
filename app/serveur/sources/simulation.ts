@@ -12,7 +12,7 @@ const PIECES: Omit<Piece, "maj">[] = [
 ];
 
 export function demarrerSimulationPieces(magasin: Magasin, periodeMs = 20_000) {
-  const pieces = PIECES.map((p) => ({ ...p, maj: Date.now() }));
+  const pieces = PIECES.map((p) => ({ ...p, pile: "ok" as const, maj: Date.now() }));
   pieces.forEach((p) => magasin.majPiece(p));
   return setInterval(() => {
     const chauffe = magasin.instantane().virtuelle.deficit > 0;
@@ -36,4 +36,5 @@ export function simulerChaudiere(magasin: Magasin) {
   };
   maj();
   magasin.on("virtuelle", maj);
+  setInterval(maj, 60_000);   // OFV republie l'état à chaque échange radio
 }

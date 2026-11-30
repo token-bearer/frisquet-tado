@@ -1,22 +1,37 @@
-/* Thème sombre unique (écran kiosk 720 × 1280 portrait, mêmes tokens que specifications/maquettes/accueil.html). */
+/* Thème sombre unique (écran kiosk 720 × 1280 portrait) : mêmes tokens que specifications/maquettes/. */
 :root {
-  --bg: #0d1217;
-  --surface: #151d25;
+  --bg: #0d1217;          /* fond ardoise bleutée */
+  --surface: #151d25;     /* cartes */
   --surface-2: #1b2631;
+  --panel: #10171e;
   --line: #263340;
   --fg: #e7eef3;
   --muted: #8796a3;
-  --heat: #ff8f45;
-  --heat-soft: rgba(255, 143, 69, 0.16);
-  --set: #6fcbd8;
+  --dim: #56636f;         /* valeurs périmées (IHM-04) */
+  --heat: #cb7415;        /* chauffe */
+  --heat-soft: rgba(203, 116, 21, 0.16);
+  --set: #6fcbd8;         /* consignes */
   --ok: #5dc28f;
   --warn: #e7b54c;
+  --warn-soft: rgba(231, 181, 76, 0.13);
+  --alert: #ff5a4f;
+  --alert-soft: rgba(255, 90, 79, 0.14);
+  --sun: #f5c84c;
   --font-display: "Sora", "Inter Variable", system-ui, sans-serif;
   --font-text: "Inter Variable", system-ui, -apple-system, sans-serif;
+  --font-num: "Inter Variable", system-ui, -apple-system, sans-serif;   /* une seule police pour les températures */
   --font-mono: "IBM Plex Mono", ui-monospace, Menlo, monospace;
   color-scheme: dark;
 }
 * { box-sizing: border-box; }
-html, body { margin: 0; background: var(--bg); color: var(--fg); font-family: var(--font-text); }
+html, body { margin: 0; background: var(--bg); color: var(--fg); font-family: var(--font-text); overflow: hidden; }
 body { -webkit-tap-highlight-color: transparent; user-select: none; }
 button { font: inherit; color: inherit; }
+.num { font-family: var(--font-num); font-weight: 500; font-variant-numeric: tabular-nums; letter-spacing: -0.01em; }
+.titre { display: flex; justify-content: space-between; align-items: baseline; }
+.titre h2 { margin: 0; font-family: var(--font-display); font-size: 19px; font-weight: 600; letter-spacing: 0.02em; }
+.titre span { font-size: 13px; color: var(--muted); }
+@media (prefers-reduced-motion: no-preference) {
+  .flamme path { transform-origin: 50% 90%; animation: vacille 2.4s ease-in-out infinite; }
+}
+@keyframes vacille { 50% { transform: scaleY(0.9) scaleX(1.04); } }

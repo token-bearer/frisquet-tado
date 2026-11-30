@@ -11,6 +11,7 @@ export interface Piece {
   consigne: number | null;      // °C (occupiedHeatingSetpoint)
   humidite: number | null;      // %
   maj: number | null;           // horodatage ms de la dernière mesure acceptée
+  pile?: "ok" | "faible" | "critique" | null;   // Matter powerSource.batChargeLevel
 }
 
 // Pièce telle que l'interface la reçoit : mesure + état calculé.

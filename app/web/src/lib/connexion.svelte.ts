@@ -1,5 +1,5 @@
 // État temps réel : WebSocket /ws (reconnexion automatique) + actions par l'API REST.
-import type { Etat, Mode } from "../../../commun/types.ts";
+import type { Etat, Historique, Mode } from "../../../commun/types.ts";
 
 export const connexion = $state<{ etat: Etat | null; en_ligne: boolean }>({ etat: null, en_ligne: false });
 
@@ -20,3 +20,13 @@ const poster = (url: string, corps: unknown) =>
 export const choisirMode = (mode: Mode) => poster("/api/mode", { mode });
 export const arreterBoost = () => fetch("/api/boost", { method: "DELETE" });
 export const exclurePiece = (id: string, exclue: boolean) => poster(`/api/pieces/${encodeURIComponent(id)}/exclusion`, { exclue });
+
+// Historique d'un sujet (DON-01) : null si la lecture échoue (l'interface garde alors l'ancienne série).
+export async function lireHistorique(sujet: string, debut: number, fin: number, pas: number): Promise<Historique | null> {
+  try {
+    const r = await fetch(`/api/historique?${new URLSearchParams({ sujet, debut: String(debut), fin: String(fin), pas: String(pas) })}`);
+    return r.ok ? await r.json() : null;
+  } catch {
+    return null;
+  }
+}
