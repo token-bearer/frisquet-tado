@@ -6,6 +6,11 @@
   import Historique from "./pages/Historique.svelte";
   import Diagnostic from "./pages/Diagnostic.svelte";
   import Reglages from "./pages/Reglages.svelte";
+  import Veille from "./lib/Veille.svelte";
+  import { alertesEnCours } from "./lib/alertes.ts";
+
+  // Écran du coffret : le kiosk ouvre l'app avec ?coffret (veille et alerte, PG-05) ; jamais sur un navigateur du réseau.
+  const COFFRET = new URLSearchParams(location.search).has("coffret");
 
   const MIN = 60_000;
   const PAGES = [
@@ -65,6 +70,8 @@
   {:else}
     <p class="attente">Page {PAGES.find((p) => p.id === page)?.nom} : à venir (lot 4).</p>
   {/if}
+
+  {#if COFFRET && e}<Veille veilleMin={e.reglages.veilleMin} alerte={alertesEnCours(e).length > 0} />{/if}
 
   <nav class="onglets" aria-label="Pages">
     {#each PAGES as p}

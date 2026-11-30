@@ -34,7 +34,12 @@
     if (v.deficit < -0.05) return `${nom} (cible) · ${fr(-v.deficit)} °C au-dessus`;
     return `${nom} (cible) · à la consigne`;
   });
-  let dernierAge = $derived(v.gardeFou ? Math.max(0, ...e.pieces.filter((p) => p.maj !== null).map((p) => maintenant - p.maj!)) : 0);
+  // garde-fou : depuis quand plus aucun tado (pièces prises en compte seulement), ou toutes exclues
+  let toutesExclues = $derived(e.pieces.length > 0 && e.pieces.every((p) => p.exclue));
+  let dernierAge = $derived.by(() => {
+    const majs = e.pieces.filter((p) => !p.exclue && p.maj !== null).map((p) => p.maj!);
+    return majs.length ? maintenant - Math.max(...majs) : 0;
+  });
 
   // ---- météo : maintenant, +3 h, +6 h, +9 h, demain
   let m = $derived(e.meteo);
@@ -87,7 +92,7 @@
           <svg class="gf-picto" viewBox="0 0 24 24" aria-hidden="true"><path d="M10.3 4.2 2.6 17.5A2 2 0 0 0 4.3 20.5h15.4a2 2 0 0 0 1.7-3L13.7 4.2a2 2 0 0 0-3.4 0Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" /><path d="M12 9.5v4.2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" /><circle cx="12" cy="16.9" r="1.1" fill="currentColor" /></svg>
           <div class="gf-titre">Consigne de repli</div>
           <div class="gf-val num">{fr(v.consigne)}<small>°C</small></div>
-          <span class="gf-ctx">{dernierAge ? `aucun tado depuis ${age(dernierAge)}` : "aucun tado reçu"}</span>
+          <span class="gf-ctx">{toutesExclues ? "toutes les pièces exclues" : dernierAge ? `aucun tado depuis ${age(dernierAge)}` : "aucun tado reçu"}</span>
         </div>
       {:else}
         <span class="k">{ecoute ? "Ambiance calculée" : "Ambiance envoyée"}</span>

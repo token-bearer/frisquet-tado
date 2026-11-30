@@ -3,6 +3,7 @@
   // liaison chaudière (OFV-02), sujets reçus d'OFV (OFV-01), passerelle. Vue Journal (DON-03) : par jour, filtrable.
   import type { Etat, Evenement, Systeme } from "../../../commun/types.ts";
   import { lireJournal, lireSysteme } from "../lib/connexion.svelte.ts";
+  import { alertesEnCours } from "../lib/alertes.ts";
   import { age, fr, heureMin, heureSec, ilYa } from "../lib/format.ts";
 
   let { etat: e, maintenant }: { etat: Etat; maintenant: number } = $props();
@@ -12,9 +13,9 @@
   let vue = $state<"etat" | "journal">("etat");
 
   // ---- alertes en cours (pastille de l'onglet Journal)
-  let mqttPerdu = $derived(e.liens.chaudiere === "mqtt" && !e.liens.mqtt);
-  let gardeFou = $derived(e.virtuelle.gardeFou && e.mode !== "arret");
-  let alertes = $derived(Number(gardeFou) + Number(mqttPerdu));
+  let enCours = $derived(alertesEnCours(e));
+  let gardeFou = $derived(enCours.includes("gardefou"));
+  let alertes = $derived(enCours.length);
 
   // ---- tuiles de santé
   type Gr = "" | "warn" | "alerte" | "off";

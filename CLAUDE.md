@@ -26,7 +26,7 @@ Détails : [docs/architecture.md](docs/architecture.md). Ancienne carte maison e
 | `app/` | application Node ≥ 22.18 + TypeScript (exécuté sans compilation) + Svelte 5 / Vite |
 | `app/serveur/` | `index.ts` (Fastify, API, WebSocket), `magasin.ts` (état), `piece-virtuelle.ts`, `reglages.ts`, `base.ts` (SQLite) (+ tests), `ofv.ts` (MQTT), `sources/` |
 | `app/commun/types.ts` | types partagés serveur ↔ interface |
-| `app/web/` | interface Svelte (écran d'accueil conçu à 720 × 1280 portrait, réduit par `zoom` ailleurs) |
+| `app/web/` | interface Svelte (pages conçues à 720 × 1280 portrait, réduites par `zoom` ailleurs ; `?coffret` = écran du kiosk) |
 | `ofv/` | firmware du Heltec : correctif local + script de mise à jour de l'amont ([docs/ofv.md](docs/ofv.md)) |
 | `outils/matter/` | test de lecture des tado X (`lire_thermostat.mjs`), fabric « frisquet » déjà appairé |
 | `deploiement/pi/` | procédure d'installation, service systemd, mosquitto, kiosk |
@@ -70,8 +70,10 @@ Aperçu dans le navigateur intégré : `.claude/launch.json` (`app-dev` sur 5173
     mesure datée seulement si le nœud est connecté ; noms des pièces dans les réglages, CFG-05), `sources/meteo.ts`
     (Open-Meteo 15 min, position dans les réglages, périmée après 1 h, EXT-01, EXT-02), `ofv.ts` en écoute avec sujets
     reçus / attendus et perte du lien MQTT au journal (OFV-01, OFV-02). Seul le tado du Bureau (`peer1`) est appairé, les 4 autres restent à appairer ;
-  - lot 4, interface d'après les maquettes : Accueil, Historique, Diagnostic, Réglages, états transverses (PG-01 à 05) ;
-  - lot 5, sécurité réseau : code haché, cookie 90 jours, attente après 5 codes faux (IHM-07 à 09) ;
+  - ✅ lot 4, interface d'après les maquettes (`web/src/pages/`) : Accueil, Historique, Diagnostic (+ `/api/systeme`),
+    Réglages (appairage / retrait Matter, recherche d'adresse BAN), veille et alerte de l'écran du coffret (`?coffret`
+    dans l'URL du kiosk, PG-05) ; code d'accès, réseau, stockage et sauvegarde en lecture seule jusqu'aux lots 5 et 6 ;
+  - lot 5, sécurité réseau : code haché, cookie 90 jours, attente après 5 codes faux, saisie du code (IHM-07 à 09, PG-05) ;
   - lot 6, Pi : installation et kiosk (EXP-01 à 04), export / import (EXP-06), stockage microSD / NVMe et migration
     (DON-08 à 10), capteur de présence (CFG-02b).
 - À faire **P2 (émission, sur demande explicite)** : envoi ambiance / consigne / mode confort permanent (REG-07, OFV-03),
