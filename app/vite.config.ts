@@ -12,6 +12,7 @@ export default defineConfig({
   server: {
     host: true,
     port: 5173,
-    proxy: { "/api": SERVEUR, "/ws": { target: SERVEUR, ws: true } },
+    // xfwd : le serveur voit l'adresse réelle d'un téléphone passant par Vite (code d'accès, IHM-07)
+    proxy: { "/api": { target: SERVEUR, xfwd: true }, "/ws": { target: SERVEUR, ws: true, xfwd: true } },
   },
 });

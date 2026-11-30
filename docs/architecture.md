@@ -32,6 +32,9 @@ Remplace la carte passerelle maison (ESP32-S3 + SX1262 + RP2350, archivée sous 
   `frisquet/z1/temperatureAmbiante/set` (satellite virtuel = **émission**, désactivée par défaut : `OFV_ECRITURE=0`).
   L'app garde chaque sujet reçu (valeur, heure ; « jamais » pour un attendu) et note la perte du lien MQTT.
   Sujets : [ofv.md](ofv.md).
+- **Accès réseau** (`app/serveur/acces.ts`) : lecture libre ; actions (mode, boost, réglages, pièces) protégées par un
+  code de 4 à 6 chiffres haché (scrypt) dans `app/donnees/acces.json`, jeton d'appareil en cookie 90 jours, attente d'1 min
+  après 5 codes faux. L'écran du coffret (localhost) n'en a pas besoin ; le code se crée et se change depuis lui seul.
 - **Interface** : une seule application web, servie par le même processus ; kiosk sur l'écran 5" (720 × 1280 portrait),
   accessible depuis le réseau. Maquettes : [specifications/maquettes/](../specifications/maquettes/accueil.html).
 - **Secours** : le satellite d'origine garde son identifiant ; si la passerelle tombe, on remet ses piles.

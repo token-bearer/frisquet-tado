@@ -73,7 +73,10 @@ Aperçu dans le navigateur intégré : `.claude/launch.json` (`app-dev` sur 5173
   - ✅ lot 4, interface d'après les maquettes (`web/src/pages/`) : Accueil, Historique, Diagnostic (+ `/api/systeme`),
     Réglages (appairage / retrait Matter, recherche d'adresse BAN), veille et alerte de l'écran du coffret (`?coffret`
     dans l'URL du kiosk, PG-05) ; code d'accès, réseau, stockage et sauvegarde en lecture seule jusqu'aux lots 5 et 6 ;
-  - lot 5, sécurité réseau : code haché, cookie 90 jours, attente après 5 codes faux, saisie du code (IHM-07 à 09, PG-05) ;
+  - ✅ lot 5, sécurité réseau (`serveur/acces.ts`, `donnees/acces.json`) : code 4 à 6 chiffres haché (scrypt), jeton
+    d'appareil en cookie 90 jours, attente d'1 min après 5 codes faux, journal ; actions protégées sauf depuis localhost
+    (écran du coffret) ; `X-Forwarded-For` cru seulement depuis la machine (proxy Vite) ; sans code défini, les actions
+    réseau sont refusées ; saisie du code (PG-05) et rubrique Code d'accès (création / changement depuis le coffret) ;
   - lot 6, Pi : installation et kiosk (EXP-01 à 04), export / import (EXP-06), stockage microSD / NVMe et migration
     (DON-08 à 10), capteur de présence (CFG-02b).
 - À faire **P2 (émission, sur demande explicite)** : envoi ambiance / consigne / mode confort permanent (REG-07, OFV-03),

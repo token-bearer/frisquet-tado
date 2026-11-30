@@ -14,12 +14,38 @@ function ouvrir() {
 }
 ouvrir();
 
-const poster = (url: string, corps: unknown) =>
-  fetch(url, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(corps) });
+// ---- actions (IHM-07) : depuis le réseau, le serveur répond 401 « code_requis » tant que l'appareil n'est pas
+// autorisé ; on ouvre alors la saisie du code (PG-05), puis on refait la requête une fois.
+export const acces = $state<{ demande: { action: string; resoudre: (ok: boolean) => void } | null }>({ demande: null });
+function demanderCode(action: string) {
+  return new Promise<boolean>((r) => { acces.demande = { action, resoudre: (ok) => { acces.demande = null; r(ok); } }; });
+}
+async function agir(url: string, method: string, corps: unknown, action: string): Promise<Response | "annulé" | null> {
+  const faire = () => fetch(url, { method, headers: corps === undefined ? {} : { "content-type": "application/json" }, body: corps === undefined ? undefined : JSON.stringify(corps) });
+  try {
+    let r = await faire();
+    if (r.status === 401 && (await r.clone().json().catch(() => null))?.code === "code_requis") {
+      if (!(await demanderCode(action))) return "annulé";
+      r = await faire();
+    }
+    return r;
+  } catch {
+    return null;
+  }
+}
+// erreur lisible, ou null si tout va bien
+async function envoyer(url: string, method: string, corps: unknown, action: string): Promise<string | null> {
+  const r = await agir(url, method, corps, action);
+  if (r === "annulé") return "annulé : code non saisi";
+  if (r === null) return "serveur injoignable";
+  if (r.ok) return null;
+  return ((await r.json().catch(() => null)) as { erreur?: string } | null)?.erreur ?? `erreur ${r.status}`;
+}
 
-export const choisirMode = (mode: Mode) => poster("/api/mode", { mode });
-export const arreterBoost = () => fetch("/api/boost", { method: "DELETE" });
-export const exclurePiece = (id: string, exclue: boolean) => poster(`/api/pieces/${encodeURIComponent(id)}/exclusion`, { exclue });
+export const choisirMode = (mode: Mode) => envoyer("/api/mode", "POST", { mode }, mode === "boost" ? "lancer le Boost" : "changer de mode");
+export const arreterBoost = () => envoyer("/api/boost", "DELETE", undefined, "arrêter le Boost");
+export const exclurePiece = (id: string, exclue: boolean) =>
+  envoyer(`/api/pieces/${encodeURIComponent(id)}/exclusion`, "POST", { exclue }, exclue ? "exclure une pièce du calcul" : "reprendre une pièce dans le calcul");
 
 // Historique d'un sujet (DON-01) : null si la lecture échoue (l'interface garde alors l'ancienne série).
 export async function lireHistorique(sujet: string, debut: number, fin: number, pas: number): Promise<Historique | null> {
@@ -43,24 +69,33 @@ export const lireSysteme = () => lire<Systeme>("/api/systeme");
 export const lireJournal = (q: Record<string, string>) => lire<Evenement[]>(`/api/journal?${new URLSearchParams(q)}`);
 
 // Réglages et pièces (PG-03) : renvoient le message d'erreur du serveur, ou null si tout va bien.
-async function envoyer(url: string, method: string, corps?: unknown): Promise<string | null> {
-  try {
-    const r = await fetch(url, { method, headers: corps === undefined ? {} : { "content-type": "application/json" }, body: corps === undefined ? undefined : JSON.stringify(corps) });
-    if (r.ok) return null;
-    return ((await r.json().catch(() => null)) as { erreur?: string } | null)?.erreur ?? `erreur ${r.status}`;
-  } catch {
-    return "serveur injoignable";
-  }
-}
-export const modifierReglages = (partiel: Record<string, unknown>) => envoyer("/api/reglages", "PATCH", partiel);
-export const reglagesParDefaut = () => envoyer("/api/reglages/defaut", "POST");
-export const retirerPiece = (id: string) => envoyer(`/api/pieces/${encodeURIComponent(id)}`, "DELETE");
+export const modifierReglages = (partiel: Record<string, unknown>) => envoyer("/api/reglages", "PATCH", partiel, "modifier les réglages");
+export const reglagesParDefaut = () => envoyer("/api/reglages/defaut", "POST", undefined, "rétablir les réglages par défaut");
+export const retirerPiece = (id: string) => envoyer(`/api/pieces/${encodeURIComponent(id)}`, "DELETE", undefined, "retirer un tado");
 export async function appairer(code: string): Promise<{ erreur: string } | { id: string; temperature: number | null; humidite: number | null }> {
+  const r = await agir("/api/matter/appairage", "POST", { code }, "appairer un tado");
+  if (r === "annulé") return { erreur: "annulé : code non saisi" };
+  if (r === null) return { erreur: "serveur injoignable" };
+  const j = await r.json().catch(() => ({}));
+  return r.ok ? j : { erreur: j.erreur ?? `erreur ${r.status}` };
+}
+
+// Code d'accès (IHM-07 à 09)
+export interface EtatAcces { codeDefini: boolean; longueur: number | null; modifie: number | null; bloqueJusqua: number | null; local: boolean; autorise: boolean }
+export const lireAcces = () => lire<EtatAcces>("/api/acces");
+export async function essayerCode(code: string): Promise<{ ok: true } | { erreur: string; restants?: number; attente?: number }> {
   try {
-    const r = await fetch("/api/matter/appairage", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ code }) });
-    const j = await r.json();
-    return r.ok ? j : { erreur: j.erreur ?? `erreur ${r.status}` };
+    const r = await fetch("/api/acces", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ code }) });
+    return await r.json();
   } catch {
     return { erreur: "serveur injoignable" };
+  }
+}
+export async function changerCode(code: string): Promise<string | null> {
+  try {
+    const r = await fetch("/api/acces/code", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ code }) });
+    return r.ok ? null : ((await r.json()).erreur ?? `erreur ${r.status}`);
+  } catch {
+    return "serveur injoignable";
   }
 }

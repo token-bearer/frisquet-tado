@@ -1,7 +1,8 @@
 <script lang="ts">
   // Cadre commun aux pages (maquettes specifications/maquettes/) : écran conçu à 720 × 1280 (Touch Display 2 en
   // portrait), réduit par `zoom` sur un écran plus étroit ; barre du haut et onglets fixes, page entre les deux.
-  import { connexion } from "./lib/connexion.svelte.ts";
+  import { acces, connexion } from "./lib/connexion.svelte.ts";
+  import SaisieCode from "./lib/SaisieCode.svelte";
   import Accueil from "./pages/Accueil.svelte";
   import Historique from "./pages/Historique.svelte";
   import Diagnostic from "./pages/Diagnostic.svelte";
@@ -71,6 +72,7 @@
     <p class="attente">Page {PAGES.find((p) => p.id === page)?.nom} : à venir (lot 4).</p>
   {/if}
 
+  {#if acces.demande}<SaisieCode action={acces.demande.action} resoudre={acces.demande.resoudre} />{/if}
   {#if COFFRET && e}<Veille veilleMin={e.reglages.veilleMin} alerte={alertesEnCours(e).length > 0} />{/if}
 
   <nav class="onglets" aria-label="Pages">

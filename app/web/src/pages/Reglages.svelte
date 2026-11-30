@@ -3,7 +3,7 @@
   // groupes ; chaque changement est appliqué tout de suite (PATCH /api/reglages). Code d'accès : lot 5 ; réseau, stockage,
   // sauvegarde et capteur de présence : lot 6 (affichage en lecture seule en attendant).
   import { BORNES, type Etat, type PieceAffichee, type Reglages, type Systeme } from "../../../commun/types.ts";
-  import { appairer, exclurePiece, lireSysteme, modifierReglages, reglagesParDefaut, retirerPiece } from "../lib/connexion.svelte.ts";
+  import { appairer, changerCode, exclurePiece, lireAcces, lireSysteme, modifierReglages, reglagesParDefaut, retirerPiece, type EtatAcces } from "../lib/connexion.svelte.ts";
   import { fr, ilYa } from "../lib/format.ts";
   import { temps } from "../lib/meteo.ts";
   import Feuille from "../lib/reglages/Feuille.svelte";
@@ -23,6 +23,12 @@
     const t = setInterval(lire, 30_000);
     return () => clearInterval(t);
   });
+
+  // ---- code d'accès (CFG-06, IHM-08) : relu à l'ouverture de la page et après un changement
+  let codeAcces = $state<EtatAcces | null>(null);
+  const lireCode = async () => (codeAcces = await lireAcces());
+  $effect(() => { lireCode(); });
+  const dateCourte = (ms: number) => new Date(ms).toLocaleDateString("fr-FR", { day: "numeric", month: "short", year: "numeric" });
 
   // ---- message bref
   let toast = $state<{ txt: string; warn: boolean } | null>(null);
@@ -64,7 +70,7 @@
     ] },
     { groupe: "Coffret", items: [
       { id: "ecran", nom: "Écran", res: `veille après ${r.veilleMin} min` },
-      { id: "code", nom: "Code d'accès", res: "protection depuis le réseau : lot 5" },
+      { id: "code", nom: "Code d'accès", res: !codeAcces ? "…" : codeAcces.codeDefini ? `${codeAcces.longueur} chiffres · modifié le ${dateCourte(codeAcces.modifie!)}` : "aucun code : actions depuis le réseau refusées" },
     ] },
     { groupe: "Système", items: [
       { id: "reseau", nom: "Réseau", res: sys ? `${sys.adresses[0] ?? "—"} · ${sys.hote}` : "…" },
@@ -80,7 +86,9 @@
     | { type: "code" }
     | { type: "appairage"; etat: "encours" | "echec"; erreur?: string }
     | { type: "nommer"; id: string; choix: string }
-    | { type: "coord"; quoi: "latitude" | "longitude" };
+    | { type: "coord"; quoi: "latitude" | "longitude" }
+    | { type: "nouveauCode" }
+    | { type: "confirmerCode"; premier: string; erreur?: string };
   let feuille = $state<Feuilles | null>(null);
   let saisie = $state("");
   let saisieNom = $state("");
@@ -111,8 +119,8 @@
   }
   const formatCode = (v: string) => v.replace(/^(\d{4})(\d{1,3})?(\d{1,4})?$/, (_m, a, b, c) => [a, b, c].filter(Boolean).join("-"));
   async function basculer(p: PieceAffichee) {
-    await exclurePiece(p.id, !p.exclue);
-    annoncer(`${p.nom} ${p.exclue ? "prise en compte" : "exclue du calcul"}`);
+    const erreur = await exclurePiece(p.id, !p.exclue);
+    annoncer(erreur ?? `${p.nom} ${p.exclue ? "prise en compte" : "exclue du calcul"}`, !!erreur);
   }
 
   // ---- extérieur : recherche d'adresse (Base Adresse Nationale) et coordonnées (CFG-03)
@@ -148,6 +156,16 @@
     const signe = quoi === "longitude" && (r.longitude ?? 0) < 0 ? -1 : 1;
     if (await enregistrer({ [quoi]: signe * v, lieu: null })) fermer();
   }
+  // nouveau code puis confirmation ; seulement depuis l'écran du coffret (le serveur le vérifie aussi)
+  async function confirmerCode() {
+    if (!feuille || feuille.type !== "confirmerCode") return;
+    if (saisie !== feuille.premier) { feuille = { ...feuille, erreur: "Les codes diffèrent" }; saisie = ""; return; }
+    const premier = !codeAcces?.codeDefini, erreur = await changerCode(saisie);
+    fermer();
+    annoncer(erreur ?? (premier ? "Code créé" : "Code changé"), !!erreur);
+    lireCode();
+  }
+  const masque = (v: string) => "•".repeat(v.length);
   const coordValide = (v: string) => /^\d{1,3}(,\d{1,2})?$/.test(v);
   async function ouest(o: boolean) {
     if (r.longitude === null) return;
@@ -317,7 +335,18 @@
 
   {:else if rubrique === "code"}
     {@render entete("Code d'accès", "CFG-06")}
-    <div class="defile">{@render plusTard("lot 5", "Le code protège les actions faites depuis un navigateur du réseau (mode, boost, réglages, exclusion) ; saisi une fois par appareil, mémorisé 90 jours, changé uniquement depuis l'écran du coffret.")}</div>
+    <div class="defile">
+      <div class="carte">
+        <div class="ligne">{@render ligne("Code actuel", codeAcces?.codeDefini ? `modifié le ${dateCourte(codeAcces.modifie!)}` : "les actions depuis le réseau sont refusées")}<span class="val num">{codeAcces?.codeDefini ? "•".repeat(codeAcces.longueur ?? 4) : "aucun"}</span></div>
+        <div class="ligne">{@render ligne("Protection", "5 codes faux → attente d'1 min, tentatives au journal")}<span class="val mute">{codeAcces?.bloqueJusqua ? "attente en cours" : ""}</span></div>
+      </div>
+      {#if codeAcces?.local}
+        <button type="button" class="btn prim plein" onclick={() => { saisie = ""; feuille = { type: "nouveauCode" }; }}>{codeAcces.codeDefini ? "Changer le code" : "Créer le code"}</button>
+        <p class="aide">Le code protège les actions faites <b>depuis un navigateur du réseau</b> (mode, boost, réglages, exclusion). L'écran du coffret n'en a pas besoin. Saisi une fois par appareil, mémorisé 90 jours ; le changer oblige chaque appareil à le ressaisir.</p>
+      {:else}
+        <div class="encart">Le code se change <b>uniquement depuis l'écran du coffret</b>.</div>
+      {/if}
+    </div>
 
   {:else if rubrique === "reseau"}
     {@render entete("Réseau", "CFG-04")}
@@ -414,6 +443,24 @@
         </div>
         <div class="nom-libre"><input type="text" maxlength="30" placeholder="Autre nom…" bind:value={saisieNom} /></div>
         <button type="button" class="btn prim plein" disabled={!(saisieNom.trim() || f.choix)} onclick={() => renommer(f.id, saisieNom.trim() || f.choix)}>Terminer</button>
+
+      {:else if feuille.type === "nouveauCode"}
+        <h2>Nouveau code</h2>
+        <p>4 à 6 chiffres.</p>
+        <Pave bind:valeur={saisie} max={6} format={masque} />
+        <div class="boutons">
+          <button type="button" class="btn sec" onclick={fermer}>Annuler</button>
+          <button type="button" class="btn prim" disabled={saisie.length < 4} onclick={() => { const premier = saisie; saisie = ""; feuille = { type: "confirmerCode", premier }; }}>Suivant</button>
+        </div>
+
+      {:else if feuille.type === "confirmerCode"}
+        <h2>Confirmer le code</h2>
+        <p>Saisir à nouveau le nouveau code.</p>
+        <Pave bind:valeur={saisie} max={6} format={masque} erreur={saisie ? null : feuille.erreur ?? null} />
+        <div class="boutons">
+          <button type="button" class="btn sec" onclick={fermer}>Annuler</button>
+          <button type="button" class="btn prim" disabled={saisie.length < 4} onclick={confirmerCode}>Valider</button>
+        </div>
 
       {:else if feuille.type === "coord"}
         <h2>{feuille.quoi === "latitude" ? "Latitude" : "Longitude"}</h2>
