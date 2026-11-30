@@ -47,6 +47,9 @@ export function creerSysteme(racine: string, donnees: string) {
       memoire: { totale: os.totalmem(), libre: os.freemem(), app: process.memoryUsage().rss },
       stockage,
       plateforme: `${os.platform()} ${os.arch()}`,
+      hote: os.hostname(),
+      adresses: Object.values(os.networkInterfaces()).flat().filter((a) => a && a.family === "IPv4" && !a.internal).map((a) => a!.address),
+      fuseau: Intl.DateTimeFormat().resolvedOptions().timeZone,
     };
   };
 }

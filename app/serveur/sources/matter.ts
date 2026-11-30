@@ -3,6 +3,7 @@
 // Les nœuds appairés se reconnectent et s'abonnent au démarrage (appareils sur pile : on ne les interroge pas) ;
 // on lit le cache local toutes les 5 s. Une mesure n'est datée « maintenant » que si le nœud est connecté
 // (abonnement actif = données à jour) : sinon la pièce devient muette au bout du délai réglé (REG-05).
+import type { ServerNode as Controleur } from "@matter/main";
 import type { Magasin } from "../magasin.ts";
 import type { Piece } from "../../commun/types.ts";
 
@@ -46,11 +47,11 @@ export function lireNoeud(n: NoeudMatter): Omit<Piece, "maj"> | null {
 export async function demarrerMatter(magasin: Magasin, stockage: string) {
   process.env.MATTER_PATH_ROOT ??= stockage;      // lu à l'import de matter.js
   process.env.MATTER_LOG_LEVEL ??= "warn";
-  let controleur;
+  let controleur: Controleur;
   try {
     const { ServerNode } = await import("@matter/main");
     // options du contrôleur (comme l'outil) : non couvertes par le typage de ServerNode.create
-    const creer = ServerNode.create.bind(ServerNode) as unknown as (o: object) => Promise<InstanceType<typeof ServerNode>>;
+    const creer = ServerNode.create.bind(ServerNode) as unknown as (o: object) => Promise<Controleur>;
     controleur = await creer({
       id: "frisquet-controleur",
       commissioning: { enabled: false },
@@ -86,5 +87,30 @@ export async function demarrerMatter(magasin: Magasin, stockage: string) {
     }
   };
   setInterval(lire, LECTURE_MS);
-  return { fermer: () => controleur.close() };
+
+  // CFG-05 : appairage multi-admin (code à 11 chiffres donné par Maison) et retrait d'un nœud. Aucune radio 868 MHz :
+  // Matter passe par Thread (2,4 GHz) via l'Apple TV.
+  const { Seconds } = await import("@matter/main");
+  async function appairer(code: string, origine?: string) {
+    const noeud = await controleur.peers.commission({ pairingCode: code, timeout: Seconds(120) }) as unknown as NoeudMatter;
+    const p = lireNoeud(noeud);
+    if (!p) throw new Error("le nœud appairé n'expose pas de thermostat");
+    magasin.majPiece({ ...p, maj: noeud.lifecycle.isConnected && p.temperature !== null ? Date.now() : null });
+    magasin.noter({ categorie: "lien", gravite: "info", titre: `tado ajouté · ${noeud.id}`, detail: p.temperature === null ? undefined : `première lecture ${p.temperature.toFixed(1).replace(".", ",")} °C`, origine });
+    return p;
+  }
+  async function retirer(id: string, origine?: string) {
+    const noeud = [...controleur.peers].find((n) => n.id === id);
+    if (!noeud) throw new Error("nœud inconnu");
+    let detail = "retiré du thermostat, historique conservé";
+    try {
+      await noeud.decommission();      // le thermostat oublie la passerelle
+    } catch (e) {
+      await noeud.delete();            // injoignable : oublié côté passerelle seulement
+      detail = `thermostat injoignable (${(e as Error).message}), oublié côté passerelle ; le retirer aussi dans Maison`;
+    }
+    vu.delete(id);
+    magasin.retirerPiece(id, detail, origine);
+  }
+  return { fermer: () => controleur.close(), appairer, retirer };
 }

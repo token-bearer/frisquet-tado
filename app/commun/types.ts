@@ -42,6 +42,7 @@ export interface Reglages {
   exclues: string[];            // ids des pièces exclues (REG-02b)
   noms: Record<string, string>; // nom affiché par id de nœud Matter (CFG-05)
   meteoActive: boolean;         // lecture Open-Meteo (CFG-03, EXT-01)
+  lieu: string | null;          // commune retenue (code postal et ville), jamais l'adresse complète
   latitude: number | null;      // arrondies à 2 décimales ; null = pas encore réglées
   longitude: number | null;
 }
@@ -126,4 +127,27 @@ export interface Systeme {
   memoire: { totale: number; libre: number; app: number };   // octets
   stockage: { total: number; libre: number; donnees: number | null } | null;
   plateforme: string;
+  hote: string;
+  adresses: string[];              // IPv4 du coffret
+  fuseau: string;                  // fuseau horaire du processus (Europe/Paris)
 }
+
+type Numerique = "consigneRepli" | "horsGel" | "boostMin" | "muetteMin" | "deficitMin" | "deficitMax" | "veilleMin";
+
+// Bornes et pas des réglages numériques (mêmes que la maquette Réglages), partagés avec l'interface.
+export const BORNES: Record<Numerique, { min: number; max: number; pas: number }> = {
+  consigneRepli: { min: 15, max: 23, pas: 0.5 },
+  horsGel: { min: 5, max: 12, pas: 0.5 },
+  boostMin: { min: 15, max: 120, pas: 15 },
+  muetteMin: { min: 10, max: 120, pas: 5 },
+  deficitMin: { min: -5, max: 0, pas: 0.5 },
+  deficitMax: { min: 1, max: 8, pas: 0.5 },
+  veilleMin: { min: 1, max: 30, pas: 1 },
+};
+
+// Libellés et unités pour le journal et l'interface.
+export const LIBELLES: Record<keyof typeof BORNES, [string, string]> = {
+  consigneRepli: ["Consigne de repli", "°C"], horsGel: ["Hors gel", "°C"], boostMin: ["Durée du boost", "min"],
+  muetteMin: ["Pièce muette après", "min"], deficitMin: ["Retard minimal", "°C"], deficitMax: ["Retard maximal", "°C"],
+  veilleMin: ["Mise en veille après", "min"],
+};

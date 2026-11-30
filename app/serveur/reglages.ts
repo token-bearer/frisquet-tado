@@ -6,28 +6,11 @@ import { MODES, type Mode, type Reglages } from "../commun/types.ts";
 
 export const REGLAGES_DEFAUT: Reglages = {
   consigneRepli: 20, horsGel: 7, boostMin: 30, muetteMin: 30, deficitMin: -3, deficitMax: 5, veilleMin: 5, exclues: [],
-  noms: {}, meteoActive: true, latitude: null, longitude: null,
+  noms: {}, meteoActive: true, lieu: null, latitude: null, longitude: null,
 };
 
-type Numerique = "consigneRepli" | "horsGel" | "boostMin" | "muetteMin" | "deficitMin" | "deficitMax" | "veilleMin";
-
-// Bornes et pas des réglages numériques (mêmes que la maquette Réglages).
-export const BORNES: Record<Numerique, { min: number; max: number; pas: number }> = {
-  consigneRepli: { min: 15, max: 23, pas: 0.5 },
-  horsGel: { min: 5, max: 12, pas: 0.5 },
-  boostMin: { min: 15, max: 120, pas: 15 },
-  muetteMin: { min: 10, max: 120, pas: 5 },
-  deficitMin: { min: -5, max: 0, pas: 0.5 },
-  deficitMax: { min: 1, max: 8, pas: 0.5 },
-  veilleMin: { min: 1, max: 30, pas: 1 },
-};
-
-// Libellés et unités pour le journal et l'interface.
-export const LIBELLES: Record<keyof typeof BORNES, [string, string]> = {
-  consigneRepli: ["Consigne de repli", "°C"], horsGel: ["Hors gel", "°C"], boostMin: ["Durée du boost", "min"],
-  muetteMin: ["Pièce muette après", "min"], deficitMin: ["Retard minimal", "°C"], deficitMax: ["Retard maximal", "°C"],
-  veilleMin: ["Mise en veille après", "min"],
-};
+export { BORNES, LIBELLES } from "../commun/types.ts";
+import { BORNES } from "../commun/types.ts";
 
 export interface Persiste {
   reglages: Reglages;
@@ -53,6 +36,11 @@ export function appliquerReglages(actuels: Reglages, partiel: Record<string, unk
         noms[id] = nom.trim();
       }
       r.noms = noms;
+      continue;
+    }
+    if (cle === "lieu") {
+      if (v !== null && (typeof v !== "string" || v.trim().length > 60)) return { erreur: "lieu : 60 caractères au plus" };
+      r.lieu = v === null || v.trim() === "" ? null : v.trim();
       continue;
     }
     if (cle === "meteoActive") {

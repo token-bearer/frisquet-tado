@@ -5,6 +5,7 @@
   import Accueil from "./pages/Accueil.svelte";
   import Historique from "./pages/Historique.svelte";
   import Diagnostic from "./pages/Diagnostic.svelte";
+  import Reglages from "./pages/Reglages.svelte";
 
   const MIN = 60_000;
   const PAGES = [
@@ -57,6 +58,8 @@
     <Accueil etat={e} {maintenant} />
   {:else if page === "historique"}
     <Historique etat={e} {maintenant} />
+  {:else if page === "reglages"}
+    <Reglages etat={e} {maintenant} />
   {:else if page === "diagnostic"}
     <Diagnostic etat={e} {maintenant} />
   {:else}
@@ -71,7 +74,7 @@
 </main>
 
 <style>
-  .ecran { width: 720px; margin: 0 auto; display: flex; flex-direction: column; padding: 22px 28px 0; gap: 14px; font-size: 22px; overflow: hidden; }
+  .ecran { position: relative; width: 720px; margin: 0 auto; display: flex; flex-direction: column; padding: 22px 28px 0; gap: 14px; font-size: 22px; overflow: hidden; }
   .barre { display: flex; align-items: center; justify-content: space-between; color: var(--muted); }
   .heure { font-family: var(--font-display); font-size: 30px; color: var(--fg); font-weight: 400; font-variant-numeric: tabular-nums; }
   .etats { display: flex; gap: 8px; }

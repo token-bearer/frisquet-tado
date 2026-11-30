@@ -7,7 +7,7 @@ import fastifyWebsocket from "@fastify/websocket";
 import { MODES, type Categorie, type Gravite, type Mode } from "../commun/types.ts";
 import { config } from "./config.ts";
 import { Magasin, type Evenement } from "./magasin.ts";
-import { charger, enregistrer } from "./reglages.ts";
+import { BORNES, charger, enregistrer, REGLAGES_DEFAUT } from "./reglages.ts";
 import { Base, echantillonner, MIN } from "./base.ts";
 import { creerSysteme } from "./systeme.ts";
 import { demarrerOfv } from "./ofv.ts";
@@ -83,6 +83,35 @@ app.patch<{ Body: Record<string, unknown> }>("/api/reglages", async (req, rep) =
   const { erreur } = magasin.modifierReglages(req.body, origine(req.ip));
   return erreur ? rep.code(400).send({ erreur }) : magasin.instantane().reglages;
 });
+// Régulation : retour aux valeurs par défaut (les exclusions, noms et position météo ne bougent pas).
+app.post("/api/reglages/defaut", async (req) => {
+  const numeriques = Object.fromEntries(Object.keys(BORNES).map((k) => [k, REGLAGES_DEFAUT[k as keyof typeof BORNES]]));
+  magasin.modifierReglages(numeriques, origine(req.ip));
+  return magasin.instantane().reglages;
+});
+
+// CFG-05 : appairer un tado X (code d'appairage manuel à 11 chiffres) ou retirer un nœud. Source Matter seulement.
+app.post<{ Body: { code: string } }>("/api/matter/appairage", async (req, rep) => {
+  if (!matter) return rep.code(409).send({ erreur: "source des pièces en simulation (SOURCE_PIECES=matter pour appairer)" });
+  const code = String(req.body?.code ?? "").replace(/[-\s]/g, "");
+  if (!/^\d{11}$/.test(code)) return rep.code(400).send({ erreur: "code d'appairage à 11 chiffres attendu" });
+  try {
+    return await matter.appairer(code, origine(req.ip));
+  } catch (e) {
+    magasin.noter({ categorie: "lien", gravite: "warn", titre: "Appairage d'un tado échoué", detail: (e as Error).message, origine: origine(req.ip) });
+    return rep.code(502).send({ erreur: (e as Error).message });
+  }
+});
+app.delete<{ Params: { id: string } }>("/api/pieces/:id", async (req, rep) => {
+  if (!matter) return rep.code(409).send({ erreur: "source des pièces en simulation" });
+  try {
+    await matter.retirer(req.params.id, origine(req.ip));
+    return magasin.instantane();
+  } catch (e) {
+    return rep.code(404).send({ erreur: (e as Error).message });
+  }
+});
+
 app.post<{ Params: { id: string }; Body: { exclue: boolean } }>("/api/pieces/:id/exclusion", async (req, rep) => {
   if (typeof req.body?.exclue !== "boolean") return rep.code(400).send({ erreur: "exclue : booléen attendu" });
   if (!magasin.instantane().pieces.some((p) => p.id === req.params.id)) return rep.code(404).send({ erreur: "pièce inconnue" });

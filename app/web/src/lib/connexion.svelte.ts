@@ -6,7 +6,7 @@ export const connexion = $state<{ etat: Etat | null; en_ligne: boolean }>({ etat
 function ouvrir() {
   const ws = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/ws`);
   ws.onopen = () => (connexion.en_ligne = true);
-  ws.onmessage = (e) => (connexion.etat = JSON.parse(e.data));
+  ws.onmessage = (e) => { connexion.etat = JSON.parse(e.data); };
   ws.onclose = () => {
     connexion.en_ligne = false;
     setTimeout(ouvrir, 2000);
@@ -41,3 +41,26 @@ const lire = async <T,>(url: string): Promise<T | null> => {
 };
 export const lireSysteme = () => lire<Systeme>("/api/systeme");
 export const lireJournal = (q: Record<string, string>) => lire<Evenement[]>(`/api/journal?${new URLSearchParams(q)}`);
+
+// Réglages et pièces (PG-03) : renvoient le message d'erreur du serveur, ou null si tout va bien.
+async function envoyer(url: string, method: string, corps?: unknown): Promise<string | null> {
+  try {
+    const r = await fetch(url, { method, headers: corps === undefined ? {} : { "content-type": "application/json" }, body: corps === undefined ? undefined : JSON.stringify(corps) });
+    if (r.ok) return null;
+    return ((await r.json().catch(() => null)) as { erreur?: string } | null)?.erreur ?? `erreur ${r.status}`;
+  } catch {
+    return "serveur injoignable";
+  }
+}
+export const modifierReglages = (partiel: Record<string, unknown>) => envoyer("/api/reglages", "PATCH", partiel);
+export const reglagesParDefaut = () => envoyer("/api/reglages/defaut", "POST");
+export const retirerPiece = (id: string) => envoyer(`/api/pieces/${encodeURIComponent(id)}`, "DELETE");
+export async function appairer(code: string): Promise<{ erreur: string } | { id: string; temperature: number | null; humidite: number | null }> {
+  try {
+    const r = await fetch("/api/matter/appairage", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ code }) });
+    const j = await r.json();
+    return r.ok ? j : { erreur: j.erreur ?? `erreur ${r.status}` };
+  } catch {
+    return { erreur: "serveur injoignable" };
+  }
+}

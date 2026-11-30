@@ -69,6 +69,15 @@ export class Magasin extends EventEmitter {
     this.recalculer();
   }
 
+  // CFG-05 : nœud retiré ; l'historique reste en base.
+  retirerPiece(id: string, detail?: string, origine?: string) {
+    const nom = this.etat.reglages.noms[id] ?? this.mesures.get(id)?.nom ?? id;
+    this.mesures.delete(id);
+    this.muettes.delete(id);
+    this.noter({ categorie: "lien", gravite: "info", titre: `${nom} retirée`, detail, origine });
+    this.recalculer();
+  }
+
   majChaudiere(partiel: Partial<Chaudiere>) {
     Object.assign(this.etat.chaudiere, partiel, { maj: this.horloge() });
     this.signaler();
