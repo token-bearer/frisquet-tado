@@ -31,3 +31,4 @@ __pycache__/
 
 # OpenFrisquetVisio (dépôt amont cloné par ofv/maj_ofv.sh)
 ofv/OpenFrisquetVisio/
+app/.redemarrage.js

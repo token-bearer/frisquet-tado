@@ -35,6 +35,9 @@ Remplace la carte passerelle maison (ESP32-S3 + SX1262 + RP2350, archivée sous 
 - **Accès réseau** (`app/serveur/acces.ts`) : lecture libre ; actions (mode, boost, réglages, pièces) protégées par un
   code de 4 à 6 chiffres haché (scrypt) dans `app/donnees/acces.json`, jeton d'appareil en cookie 90 jours, attente d'1 min
   après 5 codes faux. L'écran du coffret (localhost) n'en a pas besoin ; le code se crée et se change depuis lui seul.
+- **Sauvegarde** (`app/serveur/sauvegarde.ts`, EXP-06) : export / import manuel d'une archive `.tar.gz` (manifeste,
+  réglages, code haché, base SQLite, dossier Matter) ; code demandé à chaque fois ; import vérifié puis appliqué app arrêtée,
+  redémarrage, état d'avant gardé dans `app/donnees/avant-import/` jusqu'au prochain import.
 - **Interface** : une seule application web, servie par le même processus ; kiosk sur l'écran 5" (720 × 1280 portrait),
   accessible depuis le réseau. Maquettes : [specifications/maquettes/](../specifications/maquettes/accueil.html).
 - **Secours** : le satellite d'origine garde son identifiant ; si la passerelle tombe, on remet ses piles.

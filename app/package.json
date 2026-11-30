@@ -9,7 +9,7 @@
   },
   "scripts": {
     "dev": "concurrently -k -n serveur,web -c yellow,cyan \"npm:dev:serveur\" \"npm:dev:web\"",
-    "dev:serveur": "PORT=${PORT_SERVEUR:-8080} node --watch --env-file-if-exists=.env serveur/index.ts",
+    "dev:serveur": "touch .redemarrage.js && REDEMARRAGE_DEV=1 PORT=${PORT_SERVEUR:-8080} node --watch --env-file-if-exists=.env serveur/index.ts",
     "dev:web": "vite",
     "build": "vite build",
     "start": "node --env-file-if-exists=.env serveur/index.ts",

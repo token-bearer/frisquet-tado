@@ -99,3 +99,56 @@ export async function changerCode(code: string): Promise<string | null> {
     return "serveur injoignable";
   }
 }
+
+// Sauvegarde (EXP-06) : le code est envoyé à chaque fois, même depuis l'écran du coffret (clés Matter dans l'archive).
+export type RefusCode = { erreur: string; restants?: number; attente?: number };
+export interface EtatSauvegarde { dernierExport: number | null; precedent: number | null; codeDefini: boolean }
+export interface ResumeImport { jeton: string; nom: string; taille: number; manifeste: { app: string; version: number; date: number; historique: boolean; pieces: number }; contenu: string[] }
+export const lireSauvegarde = () => lire<EtatSauvegarde>("/api/sauvegarde");
+async function json<T>(r: Response): Promise<T | RefusCode> {
+  return r.json().catch(() => ({ erreur: `erreur ${r.status}` }));
+}
+export async function exporterSauvegarde(code: string, historique: boolean): Promise<{ nom: string } | RefusCode> {
+  try {
+    const r = await fetch("/api/sauvegarde/export", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ code, historique }) });
+    if (!r.ok) return json(r) as Promise<RefusCode>;
+    const nom = /filename="([^"]+)"/.exec(r.headers.get("content-disposition") ?? "")?.[1] ?? "frisquet.tar.gz";
+    const lien = Object.assign(document.createElement("a"), { href: URL.createObjectURL(await r.blob()), download: nom });
+    lien.click();
+    setTimeout(() => URL.revokeObjectURL(lien.href), 10_000);
+    return { nom };
+  } catch {
+    return { erreur: "serveur injoignable" };
+  }
+}
+export async function envoyerArchive(fichier: File, code: string): Promise<ResumeImport | RefusCode> {
+  try {
+    const r = await fetch("/api/sauvegarde/import", {
+      method: "POST", body: fichier,
+      headers: { "content-type": "application/octet-stream", "x-code-acces": code, "x-nom-fichier": encodeURIComponent(fichier.name) },
+    });
+    return json<ResumeImport>(r);
+  } catch {
+    return { erreur: "serveur injoignable" };
+  }
+}
+const poster = async (url: string, corps: unknown): Promise<{ redemarrage: true } | RefusCode> => {
+  try {
+    const r = await fetch(url, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(corps) });
+    return json(r) as Promise<{ redemarrage: true } | RefusCode>;
+  } catch {
+    return { erreur: "serveur injoignable" };
+  }
+};
+export const appliquerImport = (jeton: string) => poster("/api/sauvegarde/appliquer", { jeton });
+export const revenirAvantImport = (code: string) => poster("/api/sauvegarde/revenir", { code });
+// Attend que le serveur soit reparti après un redémarrage (import, retour arrière).
+export async function attendreRedemarrage(delaiMax = 90_000) {
+  await new Promise((r) => setTimeout(r, 1500));
+  const fin = Date.now() + delaiMax;
+  while (Date.now() < fin) {
+    if (connexion.en_ligne && (await lire("/api/acces"))) return true;
+    await new Promise((r) => setTimeout(r, 1000));
+  }
+  return false;
+}

@@ -1,6 +1,7 @@
 // Point d'entrée : un seul processus = sources de données + logique + API/WebSocket + fichiers de l'interface.
 import fs from "node:fs";
 import path from "node:path";
+import { pathToFileURL } from "node:url";
 import Fastify from "fastify";
 import fastifyStatic from "@fastify/static";
 import fastifyWebsocket from "@fastify/websocket";
@@ -10,6 +11,7 @@ import { Magasin, type Evenement } from "./magasin.ts";
 import { BORNES, charger, enregistrer, REGLAGES_DEFAUT } from "./reglages.ts";
 import { Base, echantillonner, MIN } from "./base.ts";
 import { creerSysteme } from "./systeme.ts";
+import { Sauvegarde } from "./sauvegarde.ts";
 import { Acces, codeValide, ecrireCookie, lireCookie } from "./acces.ts";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { demarrerOfv } from "./ofv.ts";
@@ -33,6 +35,12 @@ magasin.on("journal", (e: Evenement) => {
 });
 if (persiste.anomalie) magasin.noter({ categorie: "systeme", gravite: "warn", titre: "Réglages", detail: persiste.anomalie });
 magasin.noter({ categorie: "systeme", gravite: "info", titre: "Démarrage de la passerelle", detail: `mode repris : ${persiste.mode} (MOD-07)` });
+// événement laissé par un import ou un retour arrière juste avant le redémarrage (la base a changé entre-temps)
+const A_NOTER = path.join(config.donnees, "a-noter.json");
+try {
+  magasin.noter({ categorie: "systeme", gravite: "info", ...JSON.parse(fs.readFileSync(A_NOTER, "utf8")) });
+  fs.rmSync(A_NOTER);
+} catch { /* rien à noter */ }
 
 const matter = config.sourcePieces === "matter" ? await demarrerMatter(magasin, config.matterStockage) : null;
 if (config.sourcePieces !== "matter") demarrerSimulationPieces(magasin);
@@ -53,11 +61,28 @@ const echantillon = () => {
   }
 };
 setTimeout(() => { echantillon(); setInterval(echantillon, MIN); }, MIN - (Date.now() % MIN));
-for (const s of ["SIGINT", "SIGTERM"] as const) process.on(s, async () => {
+async function arreter() {
   base.fermer();
   await matter?.fermer().catch(() => {});
+}
+for (const s of ["SIGINT", "SIGTERM"] as const) process.on(s, async () => {
+  await arreter();
   process.exit(0);
 });
+// Redémarrage après import / retour arrière : sur le Pi, l'app sort et systemd la relance. En dev (npm run dev),
+// « node --watch » ne relance qu'après un changement de contenu d'un module chargé : app/.redemarrage.js est importé
+// en dev seulement, on y écrit, il arrête puis relance l'app.
+const TEMOIN = path.join(config.racine, ".redemarrage.js");
+if (process.env.REDEMARRAGE_DEV) await import(pathToFileURL(TEMOIN).href).catch(() => {});
+async function redemarrer(action: () => void, aNoter: { titre: string; detail?: string; origine?: string }) {
+  await arreter();
+  action();
+  fs.writeFileSync(A_NOTER, JSON.stringify(aNoter));
+  if (process.env.REDEMARRAGE_DEV) {          // posé par « npm run dev »
+    fs.writeFileSync(TEMOIN, `// redémarrage demandé ${new Date().toISOString()}\n`);
+    setTimeout(() => process.exit(0), 10_000);   // si --watch n'a pas relancé entre-temps
+  } else process.exit(0);
+}
 
 // X-Forwarded-For n'est cru que s'il vient de la machine elle-même (proxy Vite en dev) : un appareil du réseau
 // reste vu avec sa vraie adresse et ne peut pas se faire passer pour l'écran du coffret.
@@ -90,6 +115,58 @@ app.post<{ Body: { code: string } }>("/api/acces/code", async (req, rep) => {
 
 app.get("/api/etat", async () => magasin.instantane());
 const systeme = creerSysteme(config.racine, config.donnees);
+
+// ---- Sauvegarde (EXP-06) : code demandé à chaque fois, même depuis l'écran du coffret (clés Matter dans l'archive)
+const sauvegarde = new Sauvegarde({
+  donnees: config.donnees, matter: config.matterStockage,
+  version: JSON.parse(fs.readFileSync(path.join(config.racine, "package.json"), "utf8")).version,
+  copierBase: (f) => base.copier(f),
+});
+const dateFr = (ms: number) => new Date(ms).toLocaleString("fr-FR", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
+app.addContentTypeParser(["application/octet-stream", "application/gzip", "application/x-gzip"], { parseAs: "buffer", bodyLimit: 512 * 1024 * 1024 },
+  (_req, corps, fini) => fini(null, corps));
+function codeRefuse(code: unknown, ip: string) {
+  const r = acces.verifier(String(code ?? ""), origine(ip));
+  return "erreur" in r ? r : null;
+}
+app.get("/api/sauvegarde", async () => ({ ...sauvegarde.etat(), codeDefini: acces.etat().codeDefini }));
+app.post<{ Body: { code: string; historique: boolean } }>("/api/sauvegarde/export", async (req, rep) => {
+  const refus = codeRefuse(req.body?.code, req.ip);
+  if (refus) return rep.code(refus.attente ? 429 : 401).send(refus);
+  const historique = req.body?.historique !== false;
+  const { fichier, nom } = await sauvegarde.exporter(historique, magasin.instantane().pieces.length);
+  magasin.noter({ categorie: "systeme", gravite: "info", titre: `Sauvegarde exportée${historique ? "" : " sans historique"}`, detail: nom, origine: origine(req.ip) });
+  const flux = fs.createReadStream(fichier);
+  flux.on("close", () => fs.rmSync(fichier, { force: true }));
+  return rep.header("content-type", "application/gzip").header("content-disposition", `attachment; filename="${nom}"`).send(flux);
+});
+app.post<{ Body: Buffer }>("/api/sauvegarde/import", async (req, rep) => {
+  const refus = codeRefuse(req.headers["x-code-acces"], req.ip);
+  if (refus) return rep.code(refus.attente ? 429 : 401).send(refus);
+  if (!Buffer.isBuffer(req.body) || !req.body.length) return rep.code(400).send({ erreur: "archive attendue (application/octet-stream)" });
+  let nom = "archive.tar.gz";
+  try { nom = decodeURIComponent(String(req.headers["x-nom-fichier"] ?? nom)).slice(0, 120); } catch { /* nom illisible */ }
+  const r = await sauvegarde.preparer(req.body, nom);
+  return "erreur" in r ? rep.code(400).send(r) : r;
+});
+app.post<{ Body: { jeton: string } }>("/api/sauvegarde/appliquer", async (req, rep) => {
+  const jeton = String(req.body?.jeton ?? "");
+  if (!sauvegarde.jetonValide(jeton)) return rep.code(400).send({ erreur: "import inconnu ou expiré : renvoyer l'archive" });
+  const o = origine(req.ip);      // lu avant la réponse : la requête n'est plus utilisable ensuite
+  rep.send({ redemarrage: true });
+  setTimeout(() => redemarrer(() => sauvegarde.appliquer(jeton), { titre: "Sauvegarde importée", detail: "état d'avant gardé pour un retour arrière", origine: o }), 300);
+  return rep;
+});
+app.post<{ Body: { code: string } }>("/api/sauvegarde/revenir", async (req, rep) => {
+  const refus = codeRefuse(req.body?.code, req.ip);
+  if (refus) return rep.code(refus.attente ? 429 : 401).send(refus);
+  const { precedent } = sauvegarde.etat();
+  if (!precedent) return rep.code(400).send({ erreur: "aucun état d'avant import" });
+  const o = origine(req.ip);
+  rep.send({ redemarrage: true });
+  setTimeout(() => redemarrer(() => sauvegarde.revenir(), { titre: "Retour à l'état d'avant l'import", detail: `état du ${dateFr(precedent)}`, origine: o }), 300);
+  return rep;
+});
 app.get("/api/systeme", async () => systeme());
 
 app.post<{ Body: { mode: Mode } }>("/api/mode", { preHandler: proteger }, async (req, rep) => {

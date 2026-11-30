@@ -59,19 +59,15 @@ export class Acces {
     return this.d.sessions.some((s) => s.empreinte === e && s.expire > maintenant);
   }
 
-  // Essai d'un code : jeton d'appareil si juste ; sinon essais restants ou attente.
-  essayer(code: string, origine?: string): { jeton: string } | { erreur: string; restants?: number; attente?: number } {
+  // Vérifie un code (mêmes essais comptés et même attente que pour autoriser un appareil).
+  verifier(code: string, origine?: string): { ok: true } | { erreur: string; restants?: number; attente?: number } {
     const maintenant = this.horloge(), c = this.d.code;
     if (!c) return { erreur: "aucun code défini : le créer sur l'écran du coffret (Réglages › Code d'accès)" };
     if (this.bloqueJusqua > maintenant) return { erreur: "trop d'essais", attente: Math.ceil((this.bloqueJusqua - maintenant) / 1000) };
     const attendu = Buffer.from(c.empreinte, "hex"), recu = Buffer.from(hacher(String(code), c.sel), "hex");
     if (codeValide(code) && crypto.timingSafeEqual(attendu, recu)) {
       this.faux = 0;
-      const jeton = crypto.randomBytes(32).toString("hex");
-      this.d.sessions.push({ empreinte: empreinte(jeton), expire: maintenant + DUREE_SESSION });
-      this.enregistrer();
-      this.noter("info", "Appareil autorisé pour 90 jours", origine);
-      return { jeton };
+      return { ok: true };
     }
     this.faux++;
     if (this.faux >= ESSAIS) {
@@ -82,6 +78,17 @@ export class Acces {
     }
     this.noter("warn", `Code faux (${this.faux === 1 ? "1er" : `${this.faux}ᵉ`} essai)`, origine);
     return { erreur: "code incorrect", restants: ESSAIS - this.faux };
+  }
+
+  // Essai d'un code : jeton d'appareil si juste ; sinon essais restants ou attente.
+  essayer(code: string, origine?: string): { jeton: string } | { erreur: string; restants?: number; attente?: number } {
+    const r = this.verifier(code, origine);
+    if ("erreur" in r) return r;
+    const jeton = crypto.randomBytes(32).toString("hex");
+    this.d.sessions.push({ empreinte: empreinte(jeton), expire: this.horloge() + DUREE_SESSION });
+    this.enregistrer();
+    this.noter("info", "Appareil autorisé pour 90 jours", origine);
+    return { jeton };
   }
 
   // Nouveau code (écran du coffret seulement) : les appareils mémorisés devront le ressaisir.

@@ -3,7 +3,11 @@
   // groupes ; chaque changement est appliqué tout de suite (PATCH /api/reglages). Code d'accès : lot 5 ; réseau, stockage,
   // sauvegarde et capteur de présence : lot 6 (affichage en lecture seule en attendant).
   import { BORNES, type Etat, type PieceAffichee, type Reglages, type Systeme } from "../../../commun/types.ts";
-  import { appairer, changerCode, exclurePiece, lireAcces, lireSysteme, modifierReglages, reglagesParDefaut, retirerPiece, type EtatAcces } from "../lib/connexion.svelte.ts";
+  import {
+    appairer, appliquerImport, attendreRedemarrage, changerCode, envoyerArchive, exclurePiece, exporterSauvegarde, lireAcces, lireSauvegarde,
+    lireSysteme, modifierReglages, reglagesParDefaut, retirerPiece, revenirAvantImport,
+    type EtatAcces, type EtatSauvegarde, type RefusCode, type ResumeImport,
+  } from "../lib/connexion.svelte.ts";
   import { fr, ilYa } from "../lib/format.ts";
   import { temps } from "../lib/meteo.ts";
   import Feuille from "../lib/reglages/Feuille.svelte";
@@ -29,6 +33,56 @@
   const lireCode = async () => (codeAcces = await lireAcces());
   $effect(() => { lireCode(); });
   const dateCourte = (ms: number) => new Date(ms).toLocaleDateString("fr-FR", { day: "numeric", month: "short", year: "numeric" });
+
+  // ---- sauvegarde (CFG-07, EXP-06) : code demandé à chaque export / import / retour, même sur le coffret
+  let sauv = $state<EtatSauvegarde | null>(null);
+  const lireSauv = async () => (sauv = await lireSauvegarde());
+  $effect(() => { lireSauv(); });
+  let sansHistorique = $state(false);
+  let archive = $state<File | null>(null);
+  let resume = $state<ResumeImport | null>(null);
+  let choixFichier = $state<HTMLInputElement>();
+  const refus = (r: RefusCode) => r.attente ? `Trop d'essais · réessayer dans ${r.attente} s` : r.restants !== undefined ? `Code incorrect · encore ${r.restants} essai${r.restants > 1 ? "s" : ""}` : r.erreur;
+  async function validerCodeSauvegarde() {
+    if (!feuille || feuille.type !== "codeSauvegarde") return;
+    const quoi = feuille.quoi, code = saisie;
+    saisie = "";
+    if (quoi === "export") {
+      feuille = { type: "codeSauvegarde", quoi, attente: true };
+      const r = await exporterSauvegarde(code, !sansHistorique);
+      if ("erreur" in r) { feuille = { type: "codeSauvegarde", quoi, erreur: refus(r) }; return; }
+      fermer();
+      annoncer(`${r.nom} téléchargé`);
+      lireSauv();
+    } else if (quoi === "import" && archive) {
+      feuille = { type: "codeSauvegarde", quoi, attente: true };
+      const r = await envoyerArchive(archive, code);
+      if ("erreur" in r) { feuille = { type: "codeSauvegarde", quoi, erreur: refus(r) }; return; }
+      resume = r;
+      feuille = { type: "verifiee" };
+    } else if (quoi === "revenir") {
+      const r = await revenirAvantImport(code);
+      if ("erreur" in r) { feuille = { type: "codeSauvegarde", quoi, erreur: refus(r) }; return; }
+      redemarrer("Retour à l'état d'avant l'import");
+    }
+  }
+  async function remplacer() {
+    if (!resume) return;
+    const r = await appliquerImport(resume.jeton);
+    if ("erreur" in r) { fermer(); annoncer(r.erreur, true); return; }
+    redemarrer("Import de l'archive");
+  }
+  async function redemarrer(titre: string) {
+    feuille = { type: "redemarrage", titre, etat: "encours" };
+    const ok = await attendreRedemarrage();
+    if (!ok) { feuille = { type: "redemarrage", titre, etat: "echec" }; return; }
+    fermer();
+    resume = null; archive = null;
+    annoncer(titre === "Import de l'archive" ? "Archive importée" : "État d'avant l'import restauré");
+    lireSauv(); lireCode();
+  }
+  const dateLongue = (ms: number) => new Date(ms).toLocaleString("fr-FR", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
+  const mo = (o: number) => `${fr(o / 1024 ** 2, 1)} Mo`;
 
   // ---- message bref
   let toast = $state<{ txt: string; warn: boolean } | null>(null);
@@ -75,7 +129,7 @@
     { groupe: "Système", items: [
       { id: "reseau", nom: "Réseau", res: sys ? `${sys.adresses[0] ?? "—"} · ${sys.hote}` : "…" },
       { id: "stockage", nom: "Stockage", res: sys?.stockage ? `${go(sys.stockage.libre)} libres` : "…" },
-      { id: "sauvegarde", nom: "Sauvegarde", res: "export / import : lot 6" },
+      { id: "sauvegarde", nom: "Sauvegarde", res: `dernier export : ${sauv?.dernierExport ? dateCourte(sauv.dernierExport) : "jamais"}` },
     ] },
   ] as { groupe: string; items: { id: Rubrique; nom: string; res: string }[] }[]);
 
@@ -87,6 +141,9 @@
     | { type: "appairage"; etat: "encours" | "echec"; erreur?: string }
     | { type: "nommer"; id: string; choix: string }
     | { type: "coord"; quoi: "latitude" | "longitude" }
+    | { type: "codeSauvegarde"; quoi: "export" | "import" | "revenir"; erreur?: string; attente?: boolean }
+    | { type: "verifiee" }
+    | { type: "redemarrage"; titre: string; etat: "encours" | "echec" }
     | { type: "nouveauCode" }
     | { type: "confirmerCode"; premier: string; erreur?: string };
   let feuille = $state<Feuilles | null>(null);
@@ -184,6 +241,7 @@
     reseau: '<rect x="9" y="3" width="6" height="5" rx="1"/><rect x="3" y="16" width="6" height="5" rx="1"/><rect x="15" y="16" width="6" height="5" rx="1"/><path d="M12 8v4M6 16v-4h12v4"/>',
     stockage: '<rect x="3" y="7" width="18" height="10" rx="2.5"/><path d="M7 12h.01M11 12h6"/>',
     sauvegarde: '<path d="M12 3v11M7.5 9.5 12 14l4.5-4.5M4 16.5v3A1.5 1.5 0 0 0 5.5 21h13a1.5 1.5 0 0 0 1.5-1.5v-3"/>',
+    importer: '<path d="M12 14V3M7.5 7.5 12 3l4.5 4.5M4 16.5v3A1.5 1.5 0 0 0 5.5 21h13a1.5 1.5 0 0 0 1.5-1.5v-3"/>',
     plus: '<path d="M12 5v14M5 12h14"/>',
   }}
   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{@html I[k]}</svg>
@@ -382,11 +440,30 @@
 
   {:else if rubrique === "sauvegarde"}
     {@render entete("Sauvegarde", "CFG-07")}
-    <div class="defile">{@render plusTard("lot 6", "Export et import d'une archive (réglages, appairages, historique) : clé USB sur l'écran du coffret, téléchargement et envoi depuis le réseau ; code demandé même sur le coffret (EXP-06).")}</div>
+    <div class="defile">
+      {#if sauv && !sauv.codeDefini}
+        <div class="encart">L'archive contient les <b>clés du réseau Matter</b> : il faut d'abord <b>créer un code d'accès</b> (rubrique Code d'accès, depuis l'écran du coffret).</div>
+      {/if}
+      <div class="carte"><h3>Exporter</h3>
+        <div class="ligne">{@render ligne("Sans historique", sansHistorique ? "archive légère : réglages, code et appairages" : "réglages, code, appairages, historique et journal")}{@render bascule(sansHistorique, "Exporter sans historique", () => (sansHistorique = !sansHistorique))}</div>
+        <div class="ligne">{@render ligne("Dernier export", "")}<span class="val mute">{sauv?.dernierExport ? dateLongue(sauv.dernierExport) : "jamais"}</span></div>
+      </div>
+      <button type="button" class="btn prim plein" disabled={!sauv?.codeDefini} onclick={() => { saisie = ""; feuille = { type: "codeSauvegarde", quoi: "export" }; }}>{@render ico("sauvegarde")}Télécharger l'archive</button>
+      <div class="carte"><h3>Importer</h3>
+        <div class="ligne">{@render ligne("Archive depuis cet appareil", "vérifiée avant, puis redémarrage de l'app")}</div>
+      </div>
+      <input type="file" accept=".gz,.tgz,application/gzip" hidden bind:this={choixFichier}
+        onchange={() => { archive = choixFichier?.files?.[0] ?? null; if (choixFichier) choixFichier.value = ""; if (archive) { saisie = ""; feuille = { type: "codeSauvegarde", quoi: "import" }; } }} />
+      <button type="button" class="btn sec plein" disabled={!sauv?.codeDefini} onclick={() => choixFichier?.click()}>{@render ico("importer")}Envoyer une archive…</button>
+      {#if sauv?.precedent}
+        <div class="carte"><div class="ligne">{@render ligne("État avant l'import", `gardé depuis le ${dateLongue(sauv.precedent)}`)}<button type="button" class="btn danger" onclick={() => { saisie = ""; feuille = { type: "codeSauvegarde", quoi: "revenir" }; }}>Revenir</button></div></div>
+      {/if}
+      <p class="aide">L'archive se <b>télécharge</b> et s'<b>envoie</b> depuis ce navigateur ; sur l'écran du coffret, elle passera par une <b>clé USB</b> (lot 6). Elle contient les <b>clés du réseau Matter</b> : code demandé à chaque fois, même sur le coffret ; ne jamais la mettre dans git. Aucune sauvegarde automatique.</p>
+    </div>
   {/if}
 
   {#if feuille}
-    <Feuille {fermer} bloque={feuille.type === "appairage" && feuille.etat === "encours"}>
+    <Feuille {fermer} bloque={(feuille.type === "appairage" && feuille.etat === "encours") || (feuille.type === "redemarrage" && feuille.etat === "encours")}>
       {#if feuille.type === "piece" && pieceOuverte}
         {@const p = pieceOuverte}
         <h2>{p.nom}</h2>
@@ -447,6 +524,41 @@
         </div>
         <div class="nom-libre"><input type="text" maxlength="30" placeholder="Autre nom…" bind:value={saisieNom} /></div>
         <button type="button" class="btn prim plein" disabled={!(saisieNom.trim() || f.choix)} onclick={() => renommer(f.id, saisieNom.trim() || f.choix)}>Terminer</button>
+
+      {:else if feuille.type === "codeSauvegarde"}
+        {@const f = feuille}
+        <h2>{f.quoi === "export" ? "Exporter" : f.quoi === "import" ? "Importer" : "Revenir"} : code d'accès</h2>
+        <p>L'archive contient les clés du réseau Matter : le code est demandé à chaque fois, même ici.{f.quoi === "import" && archive ? ` Archive : ${archive.name} (${mo(archive.size)}).` : ""}</p>
+        <Pave bind:valeur={saisie} max={6} format={masque} erreur={saisie ? null : f.erreur ?? null} vide={f.attente ? "…" : "—"} />
+        <div class="boutons">
+          <button type="button" class="btn sec" onclick={fermer}>Annuler</button>
+          <button type="button" class="btn prim" disabled={saisie.length < 4 || f.attente} onclick={validerCodeSauvegarde}>Continuer</button>
+        </div>
+
+      {:else if feuille.type === "verifiee" && resume}
+        {@const m = resume.manifeste}
+        <h2>Archive vérifiée</h2>
+        <div class="verifs">
+          <div class="ok">Fichier<b>{resume.nom} · {mo(resume.taille)}</b></div>
+          <div class="ok">Format et version<b>v{m.version} · app {m.app}</b></div>
+          <div class="ok">Exportée le<b>{dateLongue(m.date)}</b></div>
+          <div class="ok">Contenu<b>{resume.contenu.join(", ")}</b></div>
+        </div>
+        <div class="encart alerte">Remplace <b>tout l'état actuel</b> ({resume.contenu.join(", ")}{m.historique ? "" : " ; l'historique actuel est remplacé par un historique vide"}), puis redémarre l'app. L'état actuel est gardé pour revenir en arrière.</div>
+        <div class="boutons">
+          <button type="button" class="btn sec" onclick={() => { fermer(); resume = null; archive = null; }}>Annuler</button>
+          <button type="button" class="btn danger" onclick={remplacer}>Remplacer et redémarrer</button>
+        </div>
+
+      {:else if feuille.type === "redemarrage"}
+        <h2>{feuille.titre}</h2>
+        <div class="etapes">
+          <div class="etape {feuille.etat === 'encours' ? 'encours' : 'echec'}"><span class="rond"></span>Remplacement des données et redémarrage de l'app</div>
+        </div>
+        {#if feuille.etat === "echec"}
+          <div class="encart alerte">L'app ne répond pas depuis 90 s. Sur le Pi, systemd la relance ; en dev, relancer <b>npm run dev</b>. Le journal dira si le remplacement a eu lieu.</div>
+          <button type="button" class="btn sec plein" onclick={fermer}>Fermer</button>
+        {/if}
 
       {:else if feuille.type === "nouveauCode"}
         <h2>Nouveau code</h2>
@@ -586,7 +698,9 @@
   /* feuilles */
   .verifs { display: flex; flex-direction: column; gap: 8px; font-size: 16px; }
   .verifs div { display: flex; justify-content: space-between; gap: 12px; color: var(--muted); }
-  .verifs div b { color: var(--fg); font-weight: 500; }
+  .verifs div b { color: var(--fg); font-weight: 500; text-align: right; margin-left: auto; }
+  .verifs .ok { justify-content: flex-start; }
+  .verifs .ok::before { content: "✓"; color: var(--ok); margin-right: 8px; }
   .chips { display: flex; flex-wrap: wrap; gap: 10px; }
   .chips button { min-height: 52px; padding: 0 20px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface-2); font-size: 18px; cursor: pointer; }
   .chips button[aria-pressed="true"] { border-color: var(--set); color: var(--set); }

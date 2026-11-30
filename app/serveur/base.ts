@@ -62,6 +62,12 @@ export class Base {
     `);
   }
 
+  // Copie cohérente de la base pendant que l'app tourne (sauvegarde, EXP-06).
+  copier(fichier: string) {
+    fs.rmSync(fichier, { force: true });
+    this.db.prepare("VACUUM INTO ?").run(fichier);
+  }
+
   fermer() {
     if (this.db.isOpen) this.db.close();
   }

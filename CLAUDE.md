@@ -77,7 +77,12 @@ Aperçu dans le navigateur intégré : `.claude/launch.json` (`app-dev` sur 5173
     d'appareil en cookie 90 jours, attente d'1 min après 5 codes faux, journal ; actions protégées sauf depuis localhost
     (écran du coffret) ; `X-Forwarded-For` cru seulement depuis la machine (proxy Vite) ; sans code défini, les actions
     réseau sont refusées ; saisie du code (PG-05) et rubrique Code d'accès (création / changement depuis le coffret) ;
-  - lot 6, Pi : installation et kiosk (EXP-01 à 04), export / import (EXP-06), stockage microSD / NVMe et migration
+  - ✅ en avance sur le lot 6, sauvegarde (`serveur/sauvegarde.ts`, EXP-06) : archive `.tar.gz` (manifeste, réglages,
+    code haché, base par `VACUUM INTO`, `.matter-data`), option sans historique, code demandé à chaque fois même sur le
+    coffret, import vérifié (format, version, liens refusés, intégrité SQLite) puis remplacement après arrêt propre et
+    redémarrage (systemd sur le Pi ; en dev, écriture dans `app/.redemarrage.js`, importé et donc surveillé par `node --watch`), état d'avant gardé
+    dans `donnees/avant-import/` (retour arrière) ; 5 tado appairés et lus en réel ;
+  - lot 6, Pi : installation et kiosk (EXP-01 à 04), clé USB pour la sauvegarde, stockage microSD / NVMe et migration
     (DON-08 à 10), capteur de présence (CFG-02b).
 - À faire **P2 (émission, sur demande explicite)** : envoi ambiance / consigne / mode confort permanent (REG-07, OFV-03),
   republication 5 min (OFV-05), correctif OFV de repli après 30 min sans message (GF-04, OFV-06), procédure de secours (EXP-07), Frisquet Connect émulé (CON-01 à 03).
