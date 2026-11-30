@@ -1,6 +1,7 @@
 <script lang="ts">
-  // Cadre commun aux pages (maquettes specifications/maquettes/) : écran conçu à 720 × 1280 (Touch Display 2 en
-  // portrait), réduit par `zoom` sur un écran plus étroit ; barre du haut et onglets fixes, page entre les deux.
+  // Cadre commun aux pages (maquettes specifications/maquettes/) : barre du haut et onglets fixes, page entre les deux.
+  // Deux gabarits selon l'orientation : portrait 720 px de large (Touch Display 2, téléphone, iPad vertical), paysage
+  // 1280 px sur deux colonnes (iPad horizontal, Mac, téléphone tourné) ; `zoom` adapte le gabarit à la fenêtre.
   import { acces, connexion } from "./lib/connexion.svelte.ts";
   import SaisieCode from "./lib/SaisieCode.svelte";
   import Accueil from "./pages/Accueil.svelte";
@@ -26,7 +27,13 @@
   let page = $state<Page>(lirePage());
 
   let largeur = $state(720), hauteur = $state(1280);
-  let zoom = $derived(Math.min(1, largeur / 720));
+  let paysage = $derived(largeur > hauteur);
+  // portrait : la largeur remplit l'écran ; paysage : on tient au moins 1280 × 760, la largeur restante s'étale.
+  // Le zoom est plafonné (rien de trop gros sur un 4K) : au-delà, le gabarit s'élargit (contenu fluide) jusqu'à une
+  // largeur maximale, puis reste centré ; fond et barre d'onglets couvrent toute la fenêtre.
+  const ZOOM_MAX = 1.15, LARGEUR_MAX = { portrait: 960, paysage: 1440 };
+  let zoom = $derived(Math.min(ZOOM_MAX, paysage ? Math.min(largeur / 1280, hauteur / 760) : largeur / 720));
+  let largeurEcran = $derived(Math.min(largeur / zoom, paysage ? LARGEUR_MAX.paysage : LARGEUR_MAX.portrait));
   let maintenant = $state(Date.now());
   $effect(() => {
     const t = setInterval(() => (maintenant = Date.now()), 15_000);
@@ -47,7 +54,7 @@
 
 <svelte:window bind:innerWidth={largeur} bind:innerHeight={hauteur} onhashchange={() => (page = lirePage())} />
 
-<main class="ecran" style:zoom style:height="{hauteur / zoom}px">
+<main class="ecran" class:paysage style:zoom style:width="{largeurEcran}px" style:height="{hauteur / zoom}px">
   <header class="barre">
     <span class="heure">{heure}</span>
     <div class="etats">
@@ -61,13 +68,13 @@
   {#if !e}
     <p class="attente">Connexion au serveur…</p>
   {:else if page === "accueil"}
-    <Accueil etat={e} {maintenant} />
+    <Accueil etat={e} {maintenant} {paysage} />
   {:else if page === "historique"}
-    <Historique etat={e} {maintenant} />
+    <Historique etat={e} {maintenant} {paysage} />
   {:else if page === "reglages"}
-    <Reglages etat={e} {maintenant} />
+    <Reglages etat={e} {maintenant} {paysage} />
   {:else if page === "diagnostic"}
-    <Diagnostic etat={e} {maintenant} />
+    <Diagnostic etat={e} {maintenant} {paysage} />
   {:else}
     <p class="attente">Page {PAGES.find((p) => p.id === page)?.nom} : à venir (lot 4).</p>
   {/if}
@@ -83,7 +90,7 @@
 </main>
 
 <style>
-  .ecran { position: relative; width: 720px; margin: 0 auto; display: flex; flex-direction: column; padding: 22px 28px 0; gap: 14px; font-size: 22px; overflow: hidden; }
+  .ecran { position: relative; margin: 0 auto; display: flex; flex-direction: column; padding: 22px 28px 0; gap: 14px; font-size: 22px; }
   .barre { display: flex; align-items: center; justify-content: space-between; color: var(--muted); }
   .heure { font-family: var(--font-display); font-size: 30px; color: var(--fg); font-weight: 400; font-variant-numeric: tabular-nums; }
   .etats { display: flex; gap: 8px; }
@@ -95,7 +102,9 @@
   .puce.ecoute { color: var(--warn); border-color: rgba(231, 181, 76, 0.55); }
   .puce.ecoute i { background: var(--warn); }
   .attente { flex: 1 1 auto; color: var(--muted); text-align: center; margin-top: 35vh; font-size: 18px; }
-  .onglets { flex: 0 0 auto; display: grid; grid-template-columns: repeat(4, 1fr); margin: 0 -28px; border-top: 1px solid var(--line); background: #0a0f13; }
+  .onglets { position: relative; flex: 0 0 auto; display: grid; grid-template-columns: repeat(4, 1fr); margin: 0 -28px; }
+  /* fond et filet de la barre étendus à toute la fenêtre quand l'appli est bridée en largeur */
+  .onglets::before { content: ""; position: absolute; inset: 0 -100vw; z-index: -1; background: #0a0f13; border-top: 1px solid var(--line); }
   .onglets a { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 10px 0 14px; color: var(--muted); text-decoration: none; font-size: 15px; min-height: 64px; }
   .onglets a svg { width: 26px; height: 26px; }
   .onglets a[aria-current="page"] { color: var(--fg); box-shadow: inset 0 3px 0 var(--set); }

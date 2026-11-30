@@ -7,7 +7,7 @@
   import { fr } from "../lib/format.ts";
   import { temps } from "../lib/meteo.ts";
 
-  let { etat: e, maintenant }: { etat: Etat; maintenant: number } = $props();
+  let { etat: e, maintenant, paysage = false }: { etat: Etat; maintenant: number; paysage?: boolean } = $props();
 
   const MIN = 60_000, HEURE = 3_600_000, JOUR = 86_400_000;
   const PER = {
@@ -199,7 +199,7 @@
   function changerPeriode(p: Periode) { periode = p; decal = 0; }
 </script>
 
-<div class="page">
+<div class="page" class:paysage>
   <div class="tete">
     <div class="periodes">
       {#each Object.entries(PER) as [id, p]}
@@ -295,6 +295,8 @@
   .periodes button { flex: 1 1 auto; font-size: 16px; padding: 0 8px; white-space: nowrap; color: var(--muted); background: none; border: 0; border-radius: 10px; min-height: 46px; cursor: pointer; }
   .periodes button[aria-pressed="true"] { background: var(--set); color: #08131a; font-weight: 600; }
 
+  /* paysage : courbe et carte gaz côte à côte, la courbe plus large */
+  .paysage .defile { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); align-items: start; }
   .defile { flex: 1 1 auto; min-height: 0; overflow-y: auto; scrollbar-width: none; touch-action: pan-y; display: flex; flex-direction: column; gap: 12px; padding-bottom: 14px; }
   .defile::-webkit-scrollbar { display: none; }
   .carte { background: var(--surface); border-radius: 16px; padding: 12px 14px; display: flex; flex-direction: column; gap: 8px; }

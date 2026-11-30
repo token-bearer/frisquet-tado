@@ -13,11 +13,13 @@
   import Feuille from "../lib/reglages/Feuille.svelte";
   import Pave from "../lib/reglages/Pave.svelte";
 
-  let { etat: e, maintenant }: { etat: Etat; maintenant: number } = $props();
+  let { etat: e, maintenant, paysage = false }: { etat: Etat; maintenant: number; paysage?: boolean } = $props();
   let r = $derived(e.reglages);
 
   type Rubrique = "liste" | "regulation" | "pieces" | "exterieur" | "ecran" | "code" | "reseau" | "stockage" | "sauvegarde";
   let rubrique = $state<Rubrique>("liste");
+  // paysage : liste à gauche toujours visible, rubrique à droite (Régulation par défaut)
+  let vue = $derived(paysage && rubrique === "liste" ? "regulation" : rubrique);
 
   // ---- passerelle (nom, adresse, stockage) pour les résumés et les rubriques Système
   let sys = $state<Systeme | null>(null);
@@ -275,15 +277,16 @@
   <div class="encart">{txt} <b>Prévu au {lot}.</b></div>
 {/snippet}
 
-<div class="page">
-  {#if rubrique === "liste"}
+<div class="page" class:paysage>
+  {#if paysage || rubrique === "liste"}
+  <div class="col-liste">
     <div class="defile liste">
       {#each GROUPES as g}
         <section class="groupe" style:--n={g.items.length}>
           <h2>{g.groupe}</h2>
           <div class="rubriques">
             {#each g.items as it}
-              <button type="button" class="rubrique" onclick={() => (rubrique = it.id)}>
+              <button type="button" class="rubrique" class:active={paysage && vue === it.id} onclick={() => (rubrique = it.id)}>
                 <span class="ico">{@render ico(it.id)}</span>
                 <span class="txt"><b>{it.nom}</b><span>{it.res}</span></span>
                 <svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" /></svg>
@@ -294,8 +297,11 @@
       {/each}
       <p class="pied">{sys ? `${sys.hote} · version ${sys.version} · en marche depuis ${duree(maintenant - sys.demarrageApp)}` : ""}</p>
     </div>
-
-  {:else if rubrique === "regulation"}
+  </div>
+  {/if}
+  {#if paysage || rubrique !== "liste"}
+  <div class="col-rubrique">
+  {#if vue === "regulation"}
     {@render entete("Régulation", "CFG-01")}
     <div class="defile">
       <div class="carte"><h3>Garde-fou</h3>
@@ -314,7 +320,7 @@
       <button type="button" class="btn sec plein" onclick={async () => { const err = await reglagesParDefaut(); annoncer(err ?? "Valeurs par défaut rétablies", !!err); }}>Revenir aux valeurs par défaut</button>
     </div>
 
-  {:else if rubrique === "pieces"}
+  {:else if vue === "pieces"}
     {@render entete("Pièces Matter", "CFG-05")}
     <div class="defile">
       <button type="button" class="btn prim plein" disabled={!matter} onclick={() => { saisie = ""; feuille = { type: "code" }; }}>{@render ico("plus")}Appairer un tado X</button>
@@ -341,7 +347,7 @@
       <p class="aide">Interrupteur : pièce <b>prise en compte</b> dans le calcul. Une pièce exclue reste affichée et historisée ; toutes exclues = garde-fou. Toucher un nom pour le détail, le renommer ou retirer le thermostat.</p>
     </div>
 
-  {:else if rubrique === "exterieur"}
+  {:else if vue === "exterieur"}
     {@render entete("Extérieur", "CFG-03")}
     <div class="defile">
       <div class="carte">
@@ -382,7 +388,7 @@
       {/if}
     </div>
 
-  {:else if rubrique === "ecran"}
+  {:else if vue === "ecran"}
     {@render entete("Écran", "CFG-02")}
     <div class="defile">
       <div class="carte"><div class="ligne">{@render ligne("Mise en veille après", "sans toucher ni présence, à toute heure")}{@render pasNum("veilleMin")}</div></div>
@@ -392,7 +398,7 @@
       <p class="aide">Un tap rallume l'écran <b>sans déclencher d'action</b>. La mise en veille et le capteur de présence (radar LD2410C, CFG-02b) arrivent avec l'installation sur le Pi (lot 6) ; le délai réglé ici est déjà gardé.</p>
     </div>
 
-  {:else if rubrique === "code"}
+  {:else if vue === "code"}
     {@render entete("Code d'accès", "CFG-06")}
     <div class="defile">
       <div class="carte">
@@ -407,7 +413,7 @@
       {/if}
     </div>
 
-  {:else if rubrique === "reseau"}
+  {:else if vue === "reseau"}
     {@render entete("Réseau", "CFG-04")}
     <div class="defile">
       <div class="carte"><h3>Adresse du coffret</h3>
@@ -421,7 +427,7 @@
       {@render plusTard("lot 6", "Changer l'adresse (DHCP ou IP fixe, retour automatique sans confirmation sous 2 min), le nom d'hôte, le fuseau et le serveur NTP se fera ici une fois l'app installée sur le Pi.")}
     </div>
 
-  {:else if rubrique === "stockage"}
+  {:else if vue === "stockage"}
     {@render entete("Stockage", "CFG-09")}
     <div class="defile">
       <div class="carte"><h3>Support des données</h3>
@@ -438,7 +444,7 @@
       {@render plusTard("lot 6", "Détection de la microSD et du SSD NVMe, préparation d'un SSD vierge et migration des données avec retour arrière (DON-08 à 10).")}
     </div>
 
-  {:else if rubrique === "sauvegarde"}
+  {:else if vue === "sauvegarde"}
     {@render entete("Sauvegarde", "CFG-07")}
     <div class="defile">
       {#if sauv && !sauv.codeDefini}
@@ -460,6 +466,8 @@
       {/if}
       <p class="aide">L'archive se <b>télécharge</b> et s'<b>envoie</b> depuis ce navigateur ; sur l'écran du coffret, elle passera par une <b>clé USB</b> (lot 6). Elle contient les <b>clés du réseau Matter</b> : code demandé à chaque fois, même sur le coffret ; ne jamais la mettre dans git. Aucune sauvegarde automatique.</p>
     </div>
+  {/if}
+  </div>
   {/if}
 
   {#if feuille}
@@ -595,6 +603,11 @@
 
 <style>
   .page { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; gap: 14px; --ext: #9fb0bf; }
+  .col-liste, .col-rubrique { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; gap: 14px; }
+  .page.paysage { display: grid; grid-template-columns: 440px minmax(0, 1fr); gap: 28px; }
+  .paysage .retour { display: none; }
+  .paysage .rubrique .chev { visibility: hidden; }
+  .rubrique.active { background: var(--surface-2); box-shadow: inset 3px 0 0 var(--set); }
   .defile { flex: 1 1 auto; min-height: 0; overflow-y: auto; scrollbar-width: none; touch-action: pan-y; display: flex; flex-direction: column; gap: 14px; padding-bottom: 14px;
     -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 24px), transparent 100%); mask-image: linear-gradient(to bottom, #000 calc(100% - 24px), transparent 100%); }
   .defile::-webkit-scrollbar { display: none; }

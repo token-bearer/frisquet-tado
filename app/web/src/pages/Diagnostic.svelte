@@ -6,7 +6,7 @@
   import { alertesEnCours } from "../lib/alertes.ts";
   import { age, fr, heureMin, heureSec, ilYa } from "../lib/format.ts";
 
-  let { etat: e, maintenant }: { etat: Etat; maintenant: number } = $props();
+  let { etat: e, maintenant, paysage = false }: { etat: Etat; maintenant: number; paysage?: boolean } = $props();
 
   const MIN = 60_000, JOUR = 86_400_000;
   const CHAUDIERE_PERIMEE = 15 * MIN, METEO_PERIMEE = 60 * MIN;
@@ -130,7 +130,7 @@
   <svg class={cls} viewBox="0 0 24 24" fill="none" stroke={coul} stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{@html I[k]}</svg>
 {/snippet}
 
-<div class="page">
+<div class="page" class:paysage>
   <div class="vues">
     <button type="button" aria-pressed={vue === "etat"} onclick={() => (vue = "etat")}>État</button>
     <button type="button" aria-pressed={vue === "journal"} onclick={() => (vue = "journal")}>Journal{#if alertes}<span class="compte">{alertes}</span>{/if}</button>
@@ -148,6 +148,7 @@
         {/each}
       </div>
 
+      <div class="cartes"><div class="col">
       <div class="carte"><h3>Liaison chaudière <span>OFV-02</span></h3>
         <div class="kv"><span>Dernier échange radio</span><span>
           {#if c.maj === null}<span class="warn">jamais</span>
@@ -179,6 +180,7 @@
         {/each}
       </div>
 
+      </div><div class="col">
       <div class="carte"><h3>Passerelle</h3>
         {#if sys}
           <div class="kv"><span>Version</span><span><span class="num">{sys.version}</span><small>{sys.commit ?? "—"}{sys.dateCommit ? ` · ${date(sys.dateCommit)}` : ""}</small></span></div>
@@ -194,9 +196,10 @@
           <p class="vide">Lecture…</p>
         {/if}
       </div>
+      </div></div>
     </div>
   {:else}
-    <div class="defile">
+    <div class="defile journal">
       <div class="filtres">
         {#each FILTRES as [k, l]}<button type="button" aria-pressed={filtre === k} onclick={() => (filtre = k)}>{l}</button>{/each}
       </div>
@@ -232,6 +235,13 @@
   .defile::-webkit-scrollbar { display: none; }
 
   .tuiles { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .cartes, .col { display: flex; flex-direction: column; gap: 14px; }
+  /* paysage : tuiles sur une ligne, cartes sur deux colonnes, journal centré */
+  .paysage .tuiles { grid-template-columns: repeat(4, 1fr); }
+  .paysage .cartes { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; gap: 14px; }
+  .paysage .vues { width: 560px; align-self: center; }
+  .paysage .journal { width: 100%; max-width: 900px; align-self: center; }
+  .paysage .journal .filtres { margin: 0; padding: 0; }
   .tuile { background: var(--surface); border-radius: 16px; padding: 14px 16px; display: flex; flex-direction: column; gap: 8px; min-height: 128px; border: 1px solid transparent; }
   .tuile.warn { border-color: rgba(231, 181, 76, 0.45); }
   .tuile.alerte { border-color: rgba(255, 90, 79, 0.55); }

@@ -8,7 +8,7 @@
   import Jauge from "../lib/Jauge.svelte";
   import LignePiece from "../lib/LignePiece.svelte";
 
-  let { etat: e, maintenant }: { etat: Etat; maintenant: number } = $props();
+  let { etat: e, maintenant, paysage = false }: { etat: Etat; maintenant: number; paysage?: boolean } = $props();
 
   const MIN = 60_000, PAS = 15 * MIN, JOUR = 24 * 60 * MIN;
   const CHAUDIERE_PERIMEE = 15 * MIN;    // hypothèse : OFV publie au moins à chaque échange radio
@@ -83,7 +83,8 @@
     : e.mode === "boost" ? `reste ${Math.max(0, Math.ceil(((e.boostJusqua ?? 0) - maintenant) / MIN))} min` : `${e.reglages.boostMin} min`;
 </script>
 
-<div class="page">
+<div class="page" class:paysage>
+  <div class="gauche">
   <div class="titre"><h2>Chaudière</h2><span>{ecoute ? "OFV · écoute" : "OFV"}</span></div>
   <div class="tuiles">
     <div class="tuile jauge" class:gardefou={v.gardeFou && !arret}>
@@ -133,7 +134,8 @@
       {/each}
     {/if}
   </div>
-
+  </div>
+  <div class="droite">
   <div class="titre"><h2>Pièces</h2><span>{e.pieces.length} pièce{e.pieces.length > 1 ? "s" : ""}</span></div>
   <div class="pieces">
     {#each e.pieces as p (p.id)}
@@ -143,7 +145,7 @@
       <p class="aucune">Aucune pièce : appairer les tado dans Réglages › Pièces Matter.</p>
     {/each}
   </div>
-
+  </div>
   <div class="modes">
     {#each MODES as [mode, lib]}
       <button type="button" class:boost={mode === "boost"} aria-pressed={e.mode === mode}
@@ -154,6 +156,16 @@
 
 <style>
   .page { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; gap: 14px; }
+  /* portrait : une seule colonne (les deux blocs se fondent dans la page), modes en bas ;
+     paysage : chaudière, météo et modes à gauche, pièces à droite sur toute la hauteur */
+  .gauche, .droite { display: contents; }
+  /* seule la liste des pièces rétrécit quand la hauteur manque ; le reste garde sa taille */
+  .titre, .tuiles, .meteo, .modes { flex-shrink: 0; }
+  .page.paysage { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); grid-template-rows: minmax(0, 1fr) auto; gap: 14px 28px; padding-bottom: 14px; }
+  .paysage .gauche, .paysage .droite { display: flex; flex-direction: column; gap: 14px; min-height: 0; }
+  /* paysage : modes sur toute la largeur, rangée centrée sous les deux colonnes */
+  .paysage .modes { grid-column: 1 / -1; justify-self: center; width: min(760px, 100%); }
+
 
   /* chaudière : tuiles à hauteurs fixes (rien ne bouge selon le mode) */
   .tuiles { display: grid; grid-template-columns: repeat(12, 1fr); grid-auto-rows: 70px; gap: 8px; }
@@ -183,12 +195,13 @@
   .etat span { color: var(--muted); font-size: 14px; }
 
   /* météo */
-  .meteo { display: grid; grid-template-columns: 1.5fr repeat(4, 1fr); gap: 8px; background: var(--surface); border-radius: 16px; padding: 10px 12px; align-items: center; margin-bottom: 8px; min-height: 74px; }
+  /* « maintenant » prend la place de son contenu, les prévisions se partagent le reste (rien ne déborde du bandeau) */
+  .meteo { display: grid; grid-template-columns: auto repeat(4, minmax(0, 1fr)); gap: 8px; background: var(--surface); border-radius: 16px; padding: 10px 12px; align-items: center; margin-bottom: 8px; min-height: 74px; }
   .meteo .now { display: flex; align-items: center; gap: 12px; padding-right: 10px; border-right: 1px solid var(--line); }
   .meteo .now :global(svg) { width: 50px; height: 50px; flex: 0 0 auto; }
-  .meteo .now .v { font-size: 30px; line-height: 1; }
-  .meteo .now .s { font-size: 13px; color: var(--muted); margin-top: 3px; }
-  .meteo .prev { display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 13px; color: var(--muted); }
+  .meteo .now .v { font-size: 30px; line-height: 1; white-space: nowrap; }
+  .meteo .now .s { font-size: 13px; color: var(--muted); margin-top: 3px; white-space: nowrap; }
+  .meteo .prev { display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 13px; color: var(--muted); min-width: 0; white-space: nowrap; }
   .meteo .prev :global(svg) { width: 32px; height: 32px; }
   .meteo .prev .v { font-size: 17px; color: var(--fg); }
   .meteo.perime .v { color: var(--dim) !important; }
