@@ -4,10 +4,11 @@ import path from "node:path";
 import Fastify from "fastify";
 import fastifyStatic from "@fastify/static";
 import fastifyWebsocket from "@fastify/websocket";
-import { MODES, type Mode } from "../commun/types.ts";
+import { MODES, type Categorie, type Gravite, type Mode } from "../commun/types.ts";
 import { config } from "./config.ts";
 import { Magasin, type Evenement } from "./magasin.ts";
 import { charger, enregistrer } from "./reglages.ts";
+import { Base, echantillonner, MIN } from "./base.ts";
 import { demarrerOfv } from "./ofv.ts";
 import { demarrerSimulationPieces, simulerChaudiere } from "./sources/simulation.ts";
 import { demarrerMatter } from "./sources/matter.ts";
@@ -20,9 +21,12 @@ const magasin = new Magasin({
   enregistrer: (p) => enregistrer(FICHIER_REGLAGES, p),
 });
 
-// Journal : console pour l'instant, base SQLite au lot 2 (DON-03).
-magasin.on("journal", (e: Evenement) =>
-  console.log(`[journal] ${e.gravite.padEnd(6)} ${e.titre}${e.detail ? ` — ${e.detail}` : ""}${e.origine ? ` (${e.origine})` : ""}`));
+// Base SQLite à côté des réglages (DON-01 à 03) ; journal en base et en console (journal systemd sur le Pi).
+const base = new Base(path.join(config.donnees, "frisquet.db"));
+magasin.on("journal", (e: Evenement) => {
+  try { base.noter(e); } catch (err) { console.error("[base]", err); }
+  console.log(`[journal] ${e.gravite.padEnd(6)} ${e.titre}${e.detail ? ` — ${e.detail}` : ""}${e.origine ? ` (${e.origine})` : ""}`);
+});
 if (persiste.anomalie) magasin.noter({ categorie: "systeme", gravite: "warn", titre: "Réglages", detail: persiste.anomalie });
 magasin.noter({ categorie: "systeme", gravite: "info", titre: "Démarrage de la passerelle", detail: `mode repris : ${persiste.mode} (MOD-07)` });
 
@@ -33,6 +37,18 @@ if (config.mqttUrl) demarrerOfv(magasin, config.mqttUrl, config.ofvBase, config.
 else simulerChaudiere(magasin);
 
 setInterval(() => magasin.recalculer(), 15_000);   // pièces muettes, garde-fou et fin de boost même sans nouvelle mesure
+
+// Historique : un lot par minute, calé sur la minute (DON-06), puis agrégation horaire et purge (DON-02).
+const echantillon = () => {
+  try {
+    base.ecrire(Date.now(), echantillonner(magasin.instantane()));
+    base.entretenir(Date.now());
+  } catch (e) {
+    console.error("[base]", e);
+  }
+};
+setTimeout(() => { echantillon(); setInterval(echantillon, MIN); }, MIN - (Date.now() % MIN));
+for (const s of ["SIGINT", "SIGTERM"] as const) process.on(s, () => { base.fermer(); process.exit(0); });
 
 const app = Fastify({ logger: { level: "warn" } });
 await app.register(fastifyWebsocket);
@@ -63,6 +79,25 @@ app.post<{ Params: { id: string }; Body: { exclue: boolean } }>("/api/pieces/:id
   if (!magasin.instantane().pieces.some((p) => p.id === req.params.id)) return rep.code(404).send({ erreur: "pièce inconnue" });
   magasin.exclure(req.params.id, req.body.exclue, origine(req.ip));
   return magasin.instantane();
+});
+
+// Historique d'un sujet (id de pièce, « chaudiere », « meteo ») : debut, fin, pas en ms (DON-01, DON-02).
+app.get<{ Querystring: Record<string, string> }>("/api/historique", async (req, rep) => {
+  const q = req.query, maintenant = Date.now();
+  if (!q.sujet) return rep.code(400).send({ erreur: "sujet attendu" });
+  const fin = q.fin ? Number(q.fin) : maintenant, debut = q.debut ? Number(q.debut) : fin - 24 * 60 * MIN;
+  const r = base.lire(q.sujet, debut, fin, q.pas ? Number(q.pas) : 15 * MIN, maintenant);
+  return "erreur" in r ? rep.code(400).send(r) : r;
+});
+
+// Journal (DON-03), du plus récent au plus ancien : categorie=a,b gravite=alerte avant=<id> limite=200.
+app.get<{ Querystring: Record<string, string> }>("/api/journal", async (req) => {
+  const q = req.query, liste = <T,>(v?: string) => (v ? (v.split(",") as T[]) : undefined);
+  const nombre = (v?: string) => (v && Number.isFinite(Number(v)) ? Number(v) : undefined);
+  return base.journal({
+    avant: nombre(q.avant), limite: nombre(q.limite),
+    categories: liste<Categorie>(q.categorie), gravites: liste<Gravite>(q.gravite),
+  });
 });
 
 app.get("/ws", { websocket: true }, (socket) => {

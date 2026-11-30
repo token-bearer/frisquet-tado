@@ -40,7 +40,10 @@ Remplace la carte passerelle maison (ESP32-S3 + SX1262 + RP2350, archivée sous 
   explicite seulement. La chaudière passe alors en **loi d'eau** (courbe à régler).
 - **Mesures chaudière / consommation gaz** (pas d'entrée Gazpar) : via l'émulation Frisquet Connect d'OFV (ECS, corps de
   chauffe, fumées, pression, gaz). ⚠️ Émission + association « Partenaire > Ajouter > Connect » : sur demande explicite.
-- Historique (courbes 24 h de la maquette) : à stocker sur le Pi (SQLite), pas encore fait.
+- **Historique et journal** (`app/serveur/base.ts`) : SQLite `app/donnees/frisquet.db` (WAL), une ligne par sujet
+  (pièce, `chaudiere`, `meteo`) et grandeur, écrite par lot chaque minute ; heures complètes agrégées (moyenne, min, max),
+  purge quotidienne : détail 30 j, horaire 2 ans, journal 1 an (cahier DON-01 à 03, DON-06). Lecture par
+  `/api/historique` (seaux de `pas` ms) et `/api/journal`.
 
 ## Développer sans le Pi
 

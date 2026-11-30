@@ -63,3 +63,28 @@ export interface Etat {
   reglages: Reglages;
   liens: { mqtt: boolean; pieces: "simulation" | "matter"; ecritureOfv: boolean };
 }
+
+// Journal des événements (DON-03).
+export type Gravite = "info" | "warn" | "alerte" | "retour";
+export type Categorie = "mode" | "reglage" | "lien" | "valeur" | "acces" | "systeme";
+export interface Evenement {
+  id?: number;                  // attribué par la base
+  heure: number;
+  categorie: Categorie;
+  gravite: Gravite;
+  titre: string;
+  detail?: string;
+  origine?: string;             // « écran du coffret », adresse réseau…
+}
+
+// Historique d'un sujet (pièce, « chaudiere », « meteo ») sur une période (DON-01, DON-02) :
+// par grandeur, des points [début du seau (ms), moyenne, min, max].
+export type Point = [number, number, number, number];
+export interface Historique {
+  sujet: string;
+  debut: number;
+  fin: number;
+  pas: number;                  // ms, durée d'un seau
+  source: "minute" | "heure";   // détail 1 min (30 j) ou moyennes horaires (2 ans)
+  series: Record<string, Point[]>;
+}

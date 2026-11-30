@@ -24,7 +24,7 @@ Détails : [docs/architecture.md](docs/architecture.md). Ancienne carte maison e
 | Dossier | Contenu |
 |---|---|
 | `app/` | application Node ≥ 22.18 + TypeScript (exécuté sans compilation) + Svelte 5 / Vite |
-| `app/serveur/` | `index.ts` (Fastify, API, WebSocket), `magasin.ts` (état), `piece-virtuelle.ts` (+ tests), `ofv.ts` (MQTT), `sources/` |
+| `app/serveur/` | `index.ts` (Fastify, API, WebSocket), `magasin.ts` (état), `piece-virtuelle.ts`, `reglages.ts`, `base.ts` (SQLite) (+ tests), `ofv.ts` (MQTT), `sources/` |
 | `app/commun/types.ts` | types partagés serveur ↔ interface |
 | `app/web/` | interface Svelte (écran d'accueil conçu à 720 × 1280 portrait, réduit par `zoom` ailleurs) |
 | `ofv/` | firmware du Heltec : correctif local + script de mise à jour de l'amont ([docs/ofv.md](docs/ofv.md)) |
@@ -63,8 +63,9 @@ Aperçu dans le navigateur intégré : `.claude/launch.json` (`app-dev` sur 5173
   - ✅ lot 1, logique : pièce cible et sa consigne tado, repli 20 °C (REG-02 à 05), exclusion (REG-02b), valeurs
     aberrantes (GF-03), modes Auto / Hors gel / Arrêt / Boost et reprise après coupure (MOD-01 à 07), réglages JSON
     (DON-04) ; API `/api/mode`, `/api/boost`, `/api/reglages`, `/api/pieces/:id/exclusion` ; interface provisoire ;
-  - lot 2, persistance : historique SQLite (`node:sqlite`) 1 min / 30 j puis horaire / 2 ans, journal (événement
-    `journal` du magasin, pour l'instant en console), API de lecture (DON-01 à 03, DON-06) ;
+  - ✅ lot 2, persistance : `base.ts`, SQLite (`node:sqlite`, `app/donnees/frisquet.db`) en format long (sujet, grandeur),
+    1 lot par minute, détail 30 j puis moyennes horaires min / max 2 ans, journal 1 an (DON-01 à 03, DON-06) ;
+    API `/api/historique?sujet&debut&fin&pas`, `/api/journal?categorie&gravite&avant&limite` ;
   - lot 3, sources réelles : `sources/matter.ts` (abonnement tado X, repris de `outils/matter/lire_thermostat.mjs`),
     Open-Meteo (EXT-01, EXT-02), MQTT d'OFV en écoute seule avec vérification des sujets (OFV-01, OFV-02) ;
   - lot 4, interface d'après les maquettes : Accueil, Historique, Diagnostic, Réglages, états transverses (PG-01 à 05) ;

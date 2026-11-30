@@ -1,20 +1,11 @@
 // État central de l'application : mesures des pièces, chaudière, mode et réglages ; recalcule la pièce virtuelle,
-// tient le journal des événements (DON-03, persisté au lot 2) et notifie les abonnés.
+// émet les événements du journal (DON-03, enregistrés en base par index.ts) et notifie les abonnés.
 import { EventEmitter } from "node:events";
-import type { Chaudiere, Etat, Mode, Piece, PieceAffichee, Reglages } from "../commun/types.ts";
+import type { Chaudiere, Etat, Evenement, Mode, Piece, PieceAffichee, Reglages } from "../commun/types.ts";
 import { calculerPieceVirtuelle, estMuette, filtrerMesure } from "./piece-virtuelle.ts";
 import { appliquerReglages, LIBELLES, type Persiste } from "./reglages.ts";
 
-export type Gravite = "info" | "warn" | "alerte" | "retour";
-export type Categorie = "mode" | "reglage" | "lien" | "valeur" | "acces" | "systeme";
-export interface Evenement {
-  heure: number;
-  categorie: Categorie;
-  gravite: Gravite;
-  titre: string;
-  detail?: string;
-  origine?: string;             // « écran du coffret », adresse réseau…
-}
+export type { Evenement } from "../commun/types.ts";
 
 const NOMS_MODES: Record<Mode, string> = { auto: "Auto", horsgel: "Hors gel", arret: "Arrêt", boost: "Boost" };
 const fr = (v: number) => String(v).replace(".", ",");
