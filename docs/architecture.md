@@ -17,7 +17,12 @@ Remplace la carte passerelle maison (ESP32-S3 + SX1262 + RP2350, archivée sous 
 ## Rôles
 
 - **tado X** : seule source des températures et consignes de pièce (cluster `thermostat`, abonnement Matter). Les têtes
-  thermostatiques ne sont pas une source. Détails : [matter-tado.md](matter-tado.md).
+  thermostatiques ne sont pas une source. `app/serveur/sources/matter.ts` (`SOURCE_PIECES=matter`) : contrôleur matter.js
+  en lecture seule sur le fabric « frisquet », cache local lu toutes les 5 s, mesure datée seulement quand le nœud est
+  connecté (sinon la pièce passe muette). Noms des pièces dans les réglages (`noms`). Détails : [matter-tado.md](matter-tado.md).
+- **Météo** (`app/serveur/sources/meteo.ts`) : Open-Meteo toutes les 15 min (actuel, 12 h, aujourd'hui et demain), position
+  dans les réglages arrondie à 2 décimales ; sans réponse depuis 1 h : signalée, dernière valeur gardée (EXT-01, EXT-02).
+  Historisée en `meteo.exterieur` ; aucun effet sur la régulation.
 - **Pièce virtuelle** (`app/serveur/piece-virtuelle.ts`) : pièce cible = la plus en retard sur sa consigne tado parmi les
   pièces non exclues ; consigne envoyée = consigne tado de la cible, ambiance = consigne − retard borné [−3 ; +5], arrondi
   au 0,1. Pièce muette (30 min) ignorée, valeur aberrante rejetée ; plus aucune pièce : **garde-fou**, consigne de repli
@@ -25,6 +30,7 @@ Remplace la carte passerelle maison (ESP32-S3 + SX1262 + RP2350, archivée sous 
   (cahier 2.1 à 2.3, DON-04).
 - **OpenFrisquetVisio** sur le Heltec : parle à la chaudière ; l'app lit son état et, plus tard, lui envoie l'ambiance par
   `frisquet/z1/temperatureAmbiante/set` (satellite virtuel = **émission**, désactivée par défaut : `OFV_ECRITURE=0`).
+  L'app garde chaque sujet reçu (valeur, heure ; « jamais » pour un attendu) et note la perte du lien MQTT.
   Sujets : [ofv.md](ofv.md).
 - **Interface** : une seule application web, servie par le même processus ; kiosk sur l'écran 5" (720 × 1280 portrait),
   accessible depuis le réseau. Maquettes : [specifications/maquettes/](../specifications/maquettes/accueil.html).

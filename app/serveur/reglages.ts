@@ -6,10 +6,13 @@ import { MODES, type Mode, type Reglages } from "../commun/types.ts";
 
 export const REGLAGES_DEFAUT: Reglages = {
   consigneRepli: 20, horsGel: 7, boostMin: 30, muetteMin: 30, deficitMin: -3, deficitMax: 5, veilleMin: 5, exclues: [],
+  noms: {}, meteoActive: true, latitude: null, longitude: null,
 };
 
+type Numerique = "consigneRepli" | "horsGel" | "boostMin" | "muetteMin" | "deficitMin" | "deficitMax" | "veilleMin";
+
 // Bornes et pas des réglages numériques (mêmes que la maquette Réglages).
-export const BORNES: Record<Exclude<keyof Reglages, "exclues">, { min: number; max: number; pas: number }> = {
+export const BORNES: Record<Numerique, { min: number; max: number; pas: number }> = {
   consigneRepli: { min: 15, max: 23, pas: 0.5 },
   horsGel: { min: 5, max: 12, pas: 0.5 },
   boostMin: { min: 15, max: 120, pas: 15 },
@@ -33,11 +36,35 @@ export interface Persiste {
 
 // Valide une modification partielle : renvoie les réglages complets ou une erreur lisible.
 export function appliquerReglages(actuels: Reglages, partiel: Record<string, unknown>): { reglages: Reglages } | { erreur: string } {
-  const r: Reglages = { ...actuels, exclues: [...actuels.exclues] };
+  const r: Reglages = { ...actuels, exclues: [...actuels.exclues], noms: { ...actuels.noms } };
   for (const [cle, v] of Object.entries(partiel)) {
     if (cle === "exclues") {
       if (!Array.isArray(v) || !v.every((x) => typeof x === "string")) return { erreur: "exclues : liste d'identifiants attendue" };
       r.exclues = [...new Set(v as string[])];
+      continue;
+    }
+    if (cle === "noms") {
+      // fusion : { id: "Nom" } renomme, { id: "" } ou null rend le nom par défaut
+      if (!v || typeof v !== "object" || Array.isArray(v)) return { erreur: "noms : objet { id: nom } attendu" };
+      const noms = { ...r.noms };
+      for (const [id, nom] of Object.entries(v)) {
+        if (nom === null || nom === "") { delete noms[id]; continue; }
+        if (typeof nom !== "string" || nom.trim().length > 30) return { erreur: "noms : 30 caractères au plus" };
+        noms[id] = nom.trim();
+      }
+      r.noms = noms;
+      continue;
+    }
+    if (cle === "meteoActive") {
+      if (typeof v !== "boolean") return { erreur: "meteoActive : booléen attendu" };
+      r.meteoActive = v;
+      continue;
+    }
+    if (cle === "latitude" || cle === "longitude") {
+      const max = cle === "latitude" ? 90 : 180;
+      if (v !== null && (typeof v !== "number" || !Number.isFinite(v) || Math.abs(v) > max))
+        return { erreur: `${cle} : nombre entre −${max} et ${max} attendu` };
+      r[cle] = v === null ? null : Math.round((v as number) * 100) / 100;   // 2 décimales (≈ 1 km) : pas plus précis
       continue;
     }
     const b = BORNES[cle as keyof typeof BORNES];

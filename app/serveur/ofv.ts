@@ -1,4 +1,5 @@
-// Liaison MQTT avec OpenFrisquetVisio (Heltec V3) : lit l'état zone 1 / chaudière publié sous <base>/…,
+// Liaison MQTT avec OpenFrisquetVisio (Heltec V3) : lit l'état zone 1 / chaudière publié sous <base>/… (OFV-01),
+// garde chaque sujet reçu avec sa valeur et son heure (Diagnostic), note la perte / le retour du lien au journal,
 // et publie l'ambiance de la pièce virtuelle sur <base>/z1/temperatureAmbiante/set SEULEMENT si OFV_ECRITURE=1.
 // ⚠️ Ces …/set ne servent qu'en satellite virtuel, c'est-à-dire avec ÉMISSION 868 MHz : sur demande explicite uniquement.
 import mqtt from "mqtt";
@@ -22,18 +23,29 @@ const valeur = (brut: string) => {
 
 export function demarrerOfv(magasin: Magasin, url: string, base: string, ecriture: boolean) {
   const client = mqtt.connect(url, { clientId: `frisquet-app-${process.pid}`, reconnectPeriod: 5_000 });
+  magasin.attendreSujetsOfv(Object.keys(SUJETS));   // OFV-01 : « jamais » tant qu'un sujet attendu n'est pas reçu
+  let etat: "jamais" | "connecte" | "perdu" = "jamais";
 
   client.on("connect", () => {
     console.log(`[ofv] connecté à ${url}, abonnement ${base}/#`);
     magasin.majLiens({ mqtt: true });
     client.subscribe(`${base}/#`);
+    magasin.noter({ categorie: "lien", gravite: etat === "perdu" ? "retour" : "info", titre: etat === "perdu" ? "MQTT rétabli" : "MQTT connecté", detail: `${url}, sujets ${base}/#` });
+    etat = "connecte";
   });
-  client.on("close", () => magasin.majLiens({ mqtt: false }));
+  client.on("close", () => {
+    magasin.majLiens({ mqtt: false });
+    if (etat === "connecte") magasin.noter({ categorie: "lien", gravite: "warn", titre: "MQTT perdu", detail: `${url}, nouvel essai toutes les 5 s` });
+    if (etat === "connecte") etat = "perdu";
+  });
   client.on("error", (e) => console.warn(`[ofv] ${e.message}`));
 
   client.on("message", (sujet, charge) => {
-    const cle = SUJETS[sujet.slice(base.length + 1)];
-    if (cle) magasin.majChaudiere({ [cle]: valeur(charge.toString()) } as Partial<Chaudiere>);
+    const rel = sujet.slice(base.length + 1), texte = charge.toString();
+    if (rel.endsWith("/set")) return;                 // commandes vers OFV, pas un état
+    magasin.majSujetOfv(rel, texte);
+    const cle = SUJETS[rel];
+    if (cle) magasin.majChaudiere({ [cle]: valeur(texte) } as Partial<Chaudiere>);
   });
 
   magasin.on("virtuelle", (v: PieceVirtuelle) => {

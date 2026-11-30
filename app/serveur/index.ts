@@ -12,6 +12,7 @@ import { Base, echantillonner, MIN } from "./base.ts";
 import { demarrerOfv } from "./ofv.ts";
 import { demarrerSimulationPieces, simulerChaudiere } from "./sources/simulation.ts";
 import { demarrerMatter } from "./sources/matter.ts";
+import { demarrerMeteo } from "./sources/meteo.ts";
 
 const FICHIER_REGLAGES = path.join(config.donnees, "reglages.json");
 const persiste = charger(FICHIER_REGLAGES);
@@ -30,8 +31,9 @@ magasin.on("journal", (e: Evenement) => {
 if (persiste.anomalie) magasin.noter({ categorie: "systeme", gravite: "warn", titre: "Réglages", detail: persiste.anomalie });
 magasin.noter({ categorie: "systeme", gravite: "info", titre: "Démarrage de la passerelle", detail: `mode repris : ${persiste.mode} (MOD-07)` });
 
-if (config.sourcePieces === "matter") await demarrerMatter(magasin, config.matterStockage);
-else demarrerSimulationPieces(magasin);
+const matter = config.sourcePieces === "matter" ? await demarrerMatter(magasin, config.matterStockage) : null;
+if (config.sourcePieces !== "matter") demarrerSimulationPieces(magasin);
+demarrerMeteo(magasin);
 
 if (config.mqttUrl) demarrerOfv(magasin, config.mqttUrl, config.ofvBase, config.ofvEcriture);
 else simulerChaudiere(magasin);
@@ -48,7 +50,11 @@ const echantillon = () => {
   }
 };
 setTimeout(() => { echantillon(); setInterval(echantillon, MIN); }, MIN - (Date.now() % MIN));
-for (const s of ["SIGINT", "SIGTERM"] as const) process.on(s, () => { base.fermer(); process.exit(0); });
+for (const s of ["SIGINT", "SIGTERM"] as const) process.on(s, async () => {
+  base.fermer();
+  await matter?.fermer().catch(() => {});
+  process.exit(0);
+});
 
 const app = Fastify({ logger: { level: "warn" } });
 await app.register(fastifyWebsocket);

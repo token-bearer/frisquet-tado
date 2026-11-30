@@ -1,7 +1,7 @@
 // État central de l'application : mesures des pièces, chaudière, mode et réglages ; recalcule la pièce virtuelle,
 // émet les événements du journal (DON-03, enregistrés en base par index.ts) et notifie les abonnés.
 import { EventEmitter } from "node:events";
-import type { Chaudiere, Etat, Evenement, Mode, Piece, PieceAffichee, Reglages } from "../commun/types.ts";
+import type { Chaudiere, Etat, Evenement, Meteo, Mode, Piece, PieceAffichee, Reglages } from "../commun/types.ts";
 import { calculerPieceVirtuelle, estMuette, filtrerMesure } from "./piece-virtuelle.ts";
 import { appliquerReglages, LIBELLES, type Persiste } from "./reglages.ts";
 
@@ -45,6 +45,8 @@ export class Magasin extends EventEmitter {
         ambianceZ1: null, consigneZ1: null, modeZ1: null, modeFonctionnement: null,
         temperatureExterieure: null, temperatureECS: null, temperatureCDC: null, maj: null,
       },
+      meteo: { temperature: null, code: null, heures: [], jours: [], maj: null, erreur: null },
+      ofv: [],
       liens: o.liens,
     };
   }
@@ -69,6 +71,24 @@ export class Magasin extends EventEmitter {
 
   majChaudiere(partiel: Partial<Chaudiere>) {
     Object.assign(this.etat.chaudiere, partiel, { maj: this.horloge() });
+    this.signaler();
+  }
+
+  majMeteo(partiel: Partial<Meteo>) {
+    Object.assign(this.etat.meteo, partiel);
+    this.signaler();
+  }
+
+  // Sujets MQTT d'OFV (OFV-01) : les attendus sont listés d'avance (« jamais » tant qu'ils ne sont pas reçus).
+  attendreSujetsOfv(sujets: string[]) {
+    for (const sujet of sujets) if (!this.etat.ofv.some((x) => x.sujet === sujet))
+      this.etat.ofv.push({ sujet, attendu: true, valeur: null, maj: null });
+    this.signaler();
+  }
+  majSujetOfv(sujet: string, valeur: string) {
+    const x = this.etat.ofv.find((y) => y.sujet === sujet);
+    if (x) Object.assign(x, { valeur, maj: this.horloge() });
+    else this.etat.ofv.push({ sujet, attendu: false, valeur, maj: this.horloge() });
     this.signaler();
   }
 
@@ -114,11 +134,17 @@ export class Magasin extends EventEmitter {
     const avant = this.etat.reglages;
     this.etat.reglages = res.reglages;
     for (const cle of Object.keys(partiel) as (keyof Reglages)[]) {
-      if (cle === "exclues") continue;
+      if (!(cle in LIBELLES)) continue;
       if (avant[cle] !== res.reglages[cle])
-        this.noter({ categorie: "reglage", gravite: "info", titre: `${LIBELLES[cle][0]} : ${fr(avant[cle] as number)} → ${fr(res.reglages[cle] as number)} ${LIBELLES[cle][1]}`, origine });
+        this.noter({ categorie: "reglage", gravite: "info", titre: `${LIBELLES[cle as keyof typeof LIBELLES][0]} : ${fr(avant[cle] as number)} → ${fr(res.reglages[cle] as number)} ${LIBELLES[cle as keyof typeof LIBELLES][1]}`, origine });
     }
-    const nom = (id: string) => this.mesures.get(id)?.nom ?? id;
+    const nom = (id: string) => res.reglages.noms[id] ?? this.mesures.get(id)?.nom ?? id;
+    for (const [id, n] of Object.entries(res.reglages.noms)) if (avant.noms[id] !== n)
+      this.noter({ categorie: "reglage", gravite: "info", titre: `${avant.noms[id] ?? this.mesures.get(id)?.nom ?? id} renommée ${n}`, origine });
+    if (avant.latitude !== res.reglages.latitude || avant.longitude !== res.reglages.longitude)
+      this.noter({ categorie: "reglage", gravite: "info", titre: "Position météo modifiée", origine });
+    if (avant.meteoActive !== res.reglages.meteoActive)
+      this.noter({ categorie: "reglage", gravite: "info", titre: `Météo ${res.reglages.meteoActive ? "activée" : "désactivée"}`, origine });
     for (const id of res.reglages.exclues) if (!avant.exclues.includes(id))
       this.noter({ categorie: "reglage", gravite: "info", titre: `${nom(id)} exclue du calcul`, origine });
     for (const id of avant.exclues) if (!res.reglages.exclues.includes(id))
@@ -140,12 +166,15 @@ export class Magasin extends EventEmitter {
 
     // pièces muettes : signalées à l'entrée et à la sortie (GF-02)
     const pieces: PieceAffichee[] = [...this.mesures.values()].map((p) => ({
-      ...p, exclue: e.reglages.exclues.includes(p.id), muette: estMuette(p, e.reglages, maintenant),
+      ...p, nom: e.reglages.noms[p.id] ?? p.nom, exclue: e.reglages.exclues.includes(p.id), muette: estMuette(p, e.reglages, maintenant),
     }));
+    // Au démarrage, une pièce connue mais jamais reçue (nœud Matter pas encore connecté) a le délai pour arriver.
+    const delaiPasse = maintenant - this.demarrage > e.reglages.muetteMin * 60_000;
     for (const p of pieces) {
-      if (p.muette && !this.muettes.has(p.id)) {
+      if (p.muette && !this.muettes.has(p.id) && (p.maj !== null || delaiPasse)) {
         this.muettes.add(p.id);
-        if (p.maj !== null) this.noter({ categorie: "lien", gravite: "warn", titre: `${p.nom} muette`, detail: `pas de mesure depuis ${e.reglages.muetteMin} min, ignorée` });
+        this.noter({ categorie: "lien", gravite: "warn", titre: `${p.nom} muette`,
+          detail: p.maj !== null ? `pas de mesure depuis ${e.reglages.muetteMin} min, ignorée` : "aucune mesure reçue depuis le démarrage" });
       } else if (!p.muette && this.muettes.delete(p.id)) {
         this.noter({ categorie: "lien", gravite: "retour", titre: `${p.nom} de nouveau à jour` });
       }
@@ -155,9 +184,9 @@ export class Magasin extends EventEmitter {
     const avant = e.virtuelle;
     e.virtuelle = calculerPieceVirtuelle([...this.mesures.values()], { mode: e.mode, reglages: e.reglages, maintenant });
     const v = e.virtuelle;
-    // GF-01 : alerte quand plus aucune pièce n'est retenue (au démarrage : après le délai « pièce muette » sans mesure)
+    // GF-01 : alerte quand plus aucune pièce n'est retenue (au démarrage : après le délai « pièce muette » sans mesure fraîche)
     const sansPiece = v.piecesRetenues === 0 && e.mode !== "arret"
-      && (this.mesures.size > 0 || maintenant - this.demarrage > e.reglages.muetteMin * 60_000);
+      && ([...this.mesures.values()].some((p) => p.maj !== null) || delaiPasse);
     if (sansPiece && !this.alerteGardeFou) {
       this.alerteGardeFou = true;
       this.noter({ categorie: "lien", gravite: "alerte", titre: "Garde-fou : aucune pièce à jour", detail: `consigne ${fr(v.consigne)} °C, ambiance = consigne` });

@@ -66,8 +66,10 @@ Aperçu dans le navigateur intégré : `.claude/launch.json` (`app-dev` sur 5173
   - ✅ lot 2, persistance : `base.ts`, SQLite (`node:sqlite`, `app/donnees/frisquet.db`) en format long (sujet, grandeur),
     1 lot par minute, détail 30 j puis moyennes horaires min / max 2 ans, journal 1 an (DON-01 à 03, DON-06) ;
     API `/api/historique?sujet&debut&fin&pas`, `/api/journal?categorie&gravite&avant&limite` ;
-  - lot 3, sources réelles : `sources/matter.ts` (abonnement tado X, repris de `outils/matter/lire_thermostat.mjs`),
-    Open-Meteo (EXT-01, EXT-02), MQTT d'OFV en écoute seule avec vérification des sujets (OFV-01, OFV-02) ;
+  - ✅ lot 3, sources réelles : `sources/matter.ts` (contrôleur matter.js en lecture seule, cache lu toutes les 5 s,
+    mesure datée seulement si le nœud est connecté ; noms des pièces dans les réglages, CFG-05), `sources/meteo.ts`
+    (Open-Meteo 15 min, position dans les réglages, périmée après 1 h, EXT-01, EXT-02), `ofv.ts` en écoute avec sujets
+    reçus / attendus et perte du lien MQTT au journal (OFV-01, OFV-02). Seul le tado du Bureau (`peer1`) est appairé, les 4 autres restent à appairer ;
   - lot 4, interface d'après les maquettes : Accueil, Historique, Diagnostic, Réglages, états transverses (PG-01 à 05) ;
   - lot 5, sécurité réseau : code haché, cookie 90 jours, attente après 5 codes faux (IHM-07 à 09) ;
   - lot 6, Pi : installation et kiosk (EXP-01 à 04), export / import (EXP-06), stockage microSD / NVMe et migration

@@ -39,6 +39,28 @@ export interface Reglages {
   deficitMax: number;           // °C, borne haute du retard (REG-03)
   veilleMin: number;            // min (IHM-06)
   exclues: string[];            // ids des pièces exclues (REG-02b)
+  noms: Record<string, string>; // nom affiché par id de nœud Matter (CFG-05)
+  meteoActive: boolean;         // lecture Open-Meteo (CFG-03, EXT-01)
+  latitude: number | null;      // arrondies à 2 décimales ; null = pas encore réglées
+  longitude: number | null;
+}
+
+// Météo Open-Meteo (EXT-01) : actuelle et prévision ; `maj` = dernière réponse (périmée après 1 h, EXT-02).
+export interface Meteo {
+  temperature: number | null;
+  code: number | null;          // code WMO du temps
+  heures: { ts: number; temperature: number; code: number }[];   // prochaines heures
+  jours: { date: string; min: number; max: number; code: number }[];   // aujourd'hui et demain
+  maj: number | null;
+  erreur: string | null;        // dernière erreur de lecture
+}
+
+// Liaison OpenFrisquetVisio (OFV-01, OFV-02) : sujets reçus, « jamais » pour un sujet attendu non reçu.
+export interface SujetOfv {
+  sujet: string;                // sans la base (ex. « z1/temperatureAmbiante »)
+  attendu: boolean;
+  valeur: string | null;
+  maj: number | null;
 }
 
 export interface Chaudiere {
@@ -60,6 +82,8 @@ export interface Etat {
   pieces: PieceAffichee[];
   virtuelle: PieceVirtuelle;
   chaudiere: Chaudiere;
+  meteo: Meteo;
+  ofv: SujetOfv[];
   reglages: Reglages;
   liens: { mqtt: boolean; pieces: "simulation" | "matter"; ecritureOfv: boolean };
 }

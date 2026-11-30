@@ -18,13 +18,15 @@ test("DON-01 : échantillon de l'état — pièce muette et valeurs absentes ign
   m.majPiece({ id: "a", nom: "A", temperature: 18, consigne: 20, humidite: null, maj: H });
   m.majPiece({ id: "b", nom: "B", temperature: 15, consigne: 20, humidite: 50, maj: H - 40 * MIN });
   m.majChaudiere({ temperatureExterieure: 6.2 });
+  m.majMeteo({ temperature: 4.5, maj: H - 10 * MIN });
   const l = echantillonner(m.instantane());
   const cles = l.map((x) => `${x.sujet}.${x.grandeur}`);
   assert.ok(cles.includes("a.temperature") && cles.includes("a.consigne"));
   assert.ok(!cles.includes("a.humidite"));
   assert.ok(!cles.some((c) => c.startsWith("b.")));
   assert.equal(l.find((x) => x.grandeur === "chauffe")?.valeur, 1);
-  assert.equal(l.find((x) => x.sujet === "meteo")?.valeur, 6.2);
+  assert.equal(l.find((x) => x.sujet === "meteo")?.valeur, 4.5);
+  assert.equal(l.find((x) => x.grandeur === "exterieur" && x.sujet === "chaudiere")?.valeur, 6.2);
 });
 
 test("DON-01 : écriture par minute, lecture en seaux (moyenne, min, max), base relue après fermeture", () => {

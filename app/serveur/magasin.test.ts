@@ -107,3 +107,19 @@ test("DON-04 : fichier relu, valeurs hors bornes remplacées, fichier abîmé to
   assert.ok(charger(f).anomalie);
   fs.rmSync(dossier, { recursive: true });
 });
+
+test("GF-01 / GF-02 au démarrage : pièce connue jamais reçue, ni alerte ni retour avant le délai", () => {
+  const { m, journal, avancer } = banc();
+  m.majPiece({ id: "p1", nom: "Bureau", temperature: 19.9, consigne: 20, humidite: null, maj: null });
+  avancer(MIN); m.recalculer();
+  assert.equal(journal.length, 0);
+  avancer(30 * MIN); m.recalculer();
+  assert.deepEqual(journal.map((e) => e.titre), ["Bureau muette", "Garde-fou : aucune pièce à jour"]);
+});
+
+test("GF-02 : pièce jamais reçue puis connectée → pas de « de nouveau à jour »", () => {
+  const { m, journal, piece } = banc();
+  m.majPiece({ ...piece("p1", 19), maj: null });
+  m.majPiece(piece("p1", 19.2));
+  assert.equal(journal.length, 0);
+});
