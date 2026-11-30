@@ -12,7 +12,7 @@ function banc(persiste: Partial<Persiste> = {}) {
   let maintenant = 1_000_000_000;
   const sauves: Persiste[] = [], journal: Evenement[] = [];
   const m = new Magasin({
-    liens: { mqtt: false, pieces: "simulation", ecritureOfv: false },
+    liens: { mqtt: false, pieces: "simulation", chaudiere: "simulation", ecritureOfv: false },
     persiste: { reglages: REGLAGES_DEFAUT, mode: "auto", ...persiste },
     enregistrer: (p) => sauves.push(structuredClone(p)),
     horloge: () => maintenant,

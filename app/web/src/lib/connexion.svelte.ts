@@ -1,5 +1,5 @@
 // État temps réel : WebSocket /ws (reconnexion automatique) + actions par l'API REST.
-import type { Etat, Historique, Mode } from "../../../commun/types.ts";
+import type { Etat, Evenement, Historique, Mode, Systeme } from "../../../commun/types.ts";
 
 export const connexion = $state<{ etat: Etat | null; en_ligne: boolean }>({ etat: null, en_ligne: false });
 
@@ -30,3 +30,14 @@ export async function lireHistorique(sujet: string, debut: number, fin: number, 
     return null;
   }
 }
+
+const lire = async <T,>(url: string): Promise<T | null> => {
+  try {
+    const r = await fetch(url);
+    return r.ok ? await r.json() : null;
+  } catch {
+    return null;
+  }
+};
+export const lireSysteme = () => lire<Systeme>("/api/systeme");
+export const lireJournal = (q: Record<string, string>) => lire<Evenement[]>(`/api/journal?${new URLSearchParams(q)}`);

@@ -110,7 +110,7 @@ export class Magasin extends EventEmitter {
       e.mode = mode;
       e.modeAvantBoost = null;
       e.boostJusqua = null;
-      this.noter({ categorie: "mode", gravite: "info", titre: `Mode ${NOMS_MODES[mode]}${mode === "horsgel" ? ` · ${fr(e.reglages.horsGel)} °C` : ""}`, origine });
+      this.noter({ categorie: "mode", gravite: "info", titre: `Mode ${NOMS_MODES[mode]}${mode === "horsgel" ? ` · ${e.reglages.horsGel.toFixed(1).replace(".", ",")} °C` : ""}`, origine });
     }
     this.persister();
     this.recalculer();

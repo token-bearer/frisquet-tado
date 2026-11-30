@@ -86,7 +86,7 @@ export interface Etat {
   meteo: Meteo;
   ofv: SujetOfv[];
   reglages: Reglages;
-  liens: { mqtt: boolean; pieces: "simulation" | "matter"; ecritureOfv: boolean };
+  liens: { mqtt: boolean; pieces: "simulation" | "matter"; chaudiere: "simulation" | "mqtt"; ecritureOfv: boolean };
 }
 
 // Journal des événements (DON-03).
@@ -112,4 +112,18 @@ export interface Historique {
   pas: number;                  // ms, durée d'un seau
   source: "minute" | "heure";   // détail 1 min (30 j) ou moyennes horaires (2 ans)
   series: Record<string, Point[]>;
+}
+
+// Carte « Passerelle » du Diagnostic (PG-04) : null quand la mesure n'existe pas sur la machine.
+export interface Systeme {
+  version: string;
+  commit: string | null;
+  dateCommit: number | null;
+  demarrageApp: number;
+  demarrageMachine: number;
+  temperatureCpu: number | null;   // °C (Linux)
+  charge: number;                  // % (charge moyenne 1 min / nombre de cœurs)
+  memoire: { totale: number; libre: number; app: number };   // octets
+  stockage: { total: number; libre: number; donnees: number | null } | null;
+  plateforme: string;
 }

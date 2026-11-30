@@ -4,6 +4,7 @@
   import { connexion } from "./lib/connexion.svelte.ts";
   import Accueil from "./pages/Accueil.svelte";
   import Historique from "./pages/Historique.svelte";
+  import Diagnostic from "./pages/Diagnostic.svelte";
 
   const MIN = 60_000;
   const PAGES = [
@@ -56,6 +57,8 @@
     <Accueil etat={e} {maintenant} />
   {:else if page === "historique"}
     <Historique etat={e} {maintenant} />
+  {:else if page === "diagnostic"}
+    <Diagnostic etat={e} {maintenant} />
   {:else}
     <p class="attente">Page {PAGES.find((p) => p.id === page)?.nom} : à venir (lot 4).</p>
   {/if}

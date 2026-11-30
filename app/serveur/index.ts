@@ -9,6 +9,7 @@ import { config } from "./config.ts";
 import { Magasin, type Evenement } from "./magasin.ts";
 import { charger, enregistrer } from "./reglages.ts";
 import { Base, echantillonner, MIN } from "./base.ts";
+import { creerSysteme } from "./systeme.ts";
 import { demarrerOfv } from "./ofv.ts";
 import { demarrerSimulationPieces, simulerChaudiere } from "./sources/simulation.ts";
 import { demarrerMatter } from "./sources/matter.ts";
@@ -17,7 +18,7 @@ import { demarrerMeteo } from "./sources/meteo.ts";
 const FICHIER_REGLAGES = path.join(config.donnees, "reglages.json");
 const persiste = charger(FICHIER_REGLAGES);
 const magasin = new Magasin({
-  liens: { mqtt: false, pieces: config.sourcePieces, ecritureOfv: config.ofvEcriture },
+  liens: { mqtt: false, pieces: config.sourcePieces, chaudiere: config.mqttUrl ? "mqtt" : "simulation", ecritureOfv: config.ofvEcriture },
   persiste,
   enregistrer: (p) => enregistrer(FICHIER_REGLAGES, p),
 });
@@ -63,6 +64,8 @@ await app.register(fastifyWebsocket);
 const origine = (ip: string) => (ip === "127.0.0.1" || ip === "::1" || ip === "::ffff:127.0.0.1" ? "écran du coffret" : `réseau · ${ip}`);
 
 app.get("/api/etat", async () => magasin.instantane());
+const systeme = creerSysteme(config.racine, config.donnees);
+app.get("/api/systeme", async () => systeme());
 
 app.post<{ Body: { mode: Mode } }>("/api/mode", async (req, rep) => {
   if (!MODES.includes(req.body?.mode)) return rep.code(400).send({ erreur: `mode attendu : ${MODES.join(", ")}` });

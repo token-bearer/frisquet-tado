@@ -14,7 +14,7 @@ const ev = (heure: number, titre: string, o: Partial<Evenement> = {}): Evenement
   ({ heure, categorie: "mode", gravite: "info", titre, ...o });
 
 test("DON-01 : échantillon de l'état — pièce muette et valeurs absentes ignorées, chauffe 0/1", () => {
-  const m = new Magasin({ liens: { mqtt: false, pieces: "simulation", ecritureOfv: false }, persiste: { reglages: REGLAGES_DEFAUT, mode: "auto" }, horloge: () => H });
+  const m = new Magasin({ liens: { mqtt: false, pieces: "simulation", chaudiere: "simulation", ecritureOfv: false }, persiste: { reglages: REGLAGES_DEFAUT, mode: "auto" }, horloge: () => H });
   m.majPiece({ id: "a", nom: "A", temperature: 18, consigne: 20, humidite: null, maj: H });
   m.majPiece({ id: "b", nom: "B", temperature: 15, consigne: 20, humidite: 50, maj: H - 40 * MIN });
   m.majChaudiere({ temperatureExterieure: 6.2 });

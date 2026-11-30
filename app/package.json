@@ -1,6 +1,7 @@
 {
   "name": "frisquet-passerelle",
   "private": true,
+  "version": "0.1.0",
   "type": "module",
   "description": "Application unique de la passerelle Frisquet : tado X (Matter) → pièce virtuelle → OpenFrisquetVisio (MQTT), interface web kiosk + réseau",
   "engines": {

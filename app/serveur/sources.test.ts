@@ -8,7 +8,7 @@ import type { Reglages } from "../commun/types.ts";
 
 const T = Date.UTC(2026, 10, 30, 10);
 const magasin = (r: Partial<Reglages> = {}, horloge = () => T) => {
-  const m = new Magasin({ liens: { mqtt: false, pieces: "matter", ecritureOfv: false }, persiste: { reglages: { ...REGLAGES_DEFAUT, ...r }, mode: "auto" }, horloge });
+  const m = new Magasin({ liens: { mqtt: false, pieces: "matter", chaudiere: "simulation", ecritureOfv: false }, persiste: { reglages: { ...REGLAGES_DEFAUT, ...r }, mode: "auto" }, horloge });
   const journal: Evenement[] = [];
   m.on("journal", (e: Evenement) => journal.push(e));
   return { m, journal };
