@@ -3,6 +3,7 @@
   // portrait), réduit par `zoom` sur un écran plus étroit ; barre du haut et onglets fixes, page entre les deux.
   import { connexion } from "./lib/connexion.svelte.ts";
   import Accueil from "./pages/Accueil.svelte";
+  import Historique from "./pages/Historique.svelte";
 
   const MIN = 60_000;
   const PAGES = [
@@ -53,6 +54,8 @@
     <p class="attente">Connexion au serveur…</p>
   {:else if page === "accueil"}
     <Accueil etat={e} {maintenant} />
+  {:else if page === "historique"}
+    <Historique etat={e} {maintenant} />
   {:else}
     <p class="attente">Page {PAGES.find((p) => p.id === page)?.nom} : à venir (lot 4).</p>
   {/if}
