@@ -20,14 +20,14 @@ const ep = (supported: string[], state: Record<string, Record<string, unknown>>)
 const tado = (label = ""): NoeudMatter => ({
   id: "peer1", lifecycle: { isConnected: true },
   endpoints: [
-    ep(["basicInformation", "powerSource"], { basicInformation: { nodeLabel: label, productName: "Wireless Temperature Sensor X" }, powerSource: { batChargeLevel: 0 } }),
+    ep(["basicInformation", "powerSource"], { basicInformation: { nodeLabel: label, productName: "Wireless Temperature Sensor X", serialNumber: "VA1234567890" }, powerSource: { batChargeLevel: 0 } }),
     ep(["thermostat"], { thermostat: { localTemperature: 1998, occupiedHeatingSetpoint: 2000 } }),
     ep(["relativeHumidityMeasurement"], { relativeHumidityMeasurement: { measuredValue: 5950 } }),
   ],
 });
 
 test("Matter : tado X lu en centièmes, nom par défaut ou nodeLabel, nœud sans thermostat ignoré", () => {
-  assert.deepEqual(lireNoeud(tado()), { id: "peer1", nom: "tado peer1", temperature: 19.98, consigne: 20, humidite: 59.5, pile: "ok" });
+  assert.deepEqual(lireNoeud(tado()), { id: "peer1", nom: "tado peer1", temperature: 19.98, consigne: 20, humidite: 59.5, pile: "ok", serie: "VA1234567890" });
   assert.equal(lireNoeud(tado(" Bureau "))?.nom, "Bureau");
   assert.equal(lireNoeud({ id: "x", lifecycle: { isConnected: true }, endpoints: [ep(["onOff"], {})] }), null);
 });

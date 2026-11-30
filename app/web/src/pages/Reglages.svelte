@@ -272,6 +272,7 @@
               </b>
               {#if p.muette}<span class="warn">{p.maj === null ? "jamais reçue" : `muette depuis ${ilYa(maintenant - p.maj).replace("il y a ", "")}`}</span>
               {:else}<span><span class="num">{fr(p.temperature)} °C</span>{#if p.humidite !== null} · {fr(p.humidite, 0)} %{/if} · {ilYa(maintenant - (p.maj ?? maintenant))}</span>{/if}
+              {#if p.serie}<span class="serie">n° {p.serie}</span>{/if}
             </button>
             {@render bascule(!p.exclue, "Prise en compte dans le calcul", () => basculer(p))}
           </div>
@@ -390,6 +391,7 @@
         {@const p = pieceOuverte}
         <h2>{p.nom}</h2>
         <div class="verifs">
+          <div>Numéro de série<b class="num">{p.serie ?? "non exposé"}</b></div>
           <div>Nœud Matter<b class="num">{p.id}</b></div>
           <div>Dernière remontée<b>{p.maj === null ? "jamais" : ilYa(maintenant - p.maj)}</b></div>
           <div>Température · humidité<b class="num">{fr(p.temperature)} °C · {p.humidite === null ? "—" : `${fr(p.humidite, 0)} %`}</b></div>
@@ -417,7 +419,7 @@
 
       {:else if feuille.type === "code"}
         <h2>Appairer un tado X</h2>
-        <p>Dans l'app Maison : <b>le thermostat › Réglages › Activer le mode d'appairage</b>, puis saisir le code d'appairage à 11 chiffres.</p>
+        <p>Dans l'app Maison : <b>le thermostat › Réglages › Activer le mode d'appairage</b>, puis saisir le code d'appairage à 11 chiffres (ou le coller : ⌘V).</p>
         <Pave bind:valeur={saisie} max={11} vide="0000-000-0000" format={formatCode} />
         <div class="boutons">
           <button type="button" class="btn sec" onclick={fermer}>Annuler</button>
@@ -437,7 +439,9 @@
       {:else if feuille.type === "nommer"}
         {@const f = feuille}
         <h2>Nommer la pièce</h2>
-        <p>Thermostat ajouté (nœud {f.id}). Choisir un nom, modifiable plus tard.</p>
+        {@const ajoute = e.pieces.find((x) => x.id === f.id)}
+        <p>Thermostat ajouté{ajoute?.serie ? "" : ` (nœud ${f.id})`}. Choisir un nom, modifiable plus tard.</p>
+        {#if ajoute?.serie}<div class="verifs"><div>Numéro de série<b class="num">{ajoute.serie}</b></div><div>Nœud Matter<b class="num">{f.id}</b></div></div>{/if}
         <div class="chips">
           {#each propositions as n}<button type="button" aria-pressed={f.choix === n && !saisieNom} onclick={() => { saisieNom = ""; feuille = { ...f, choix: n }; }}>{n}</button>{/each}
         </div>
@@ -550,10 +554,12 @@
   .boutons .btn { flex: 1 1 0; }
   .point { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: var(--ok); margin-right: 8px; vertical-align: middle; }
   .point.warn { background: var(--warn); }
-  .tag { font-size: 10px; line-height: normal; letter-spacing: 0.08em; text-transform: uppercase; border-radius: 999px; padding: 1px 6px; border: 1px solid; font-weight: 500; }
+  /* .lib .tag : plus précis que « .lib span » (14 px), sinon l'étiquette grossit (même taille que sur l'accueil) */
+  .tag, .lib .tag { font-size: 10px; line-height: normal; letter-spacing: 0.08em; text-transform: uppercase; border-radius: 999px; padding: 1px 6px; border: 1px solid; font-weight: 500; }
   .tag.cible { color: var(--ok); } .tag.muette { color: var(--warn); } .tag.exclue { color: var(--muted); } .tag.actuel { color: var(--set); }
   .piece .lib { cursor: pointer; flex: 1 1 auto; background: none; border: 0; padding: 0; }
   .piece.exclue .lib b { color: var(--muted); }
+  .lib .serie { font-family: var(--font-mono); font-size: 13px; color: var(--dim); }
 
   /* recherche d'adresse */
   .recherche { display: flex; align-items: center; gap: 12px; min-height: 60px; border-radius: 14px; background: var(--bg); border: 1px solid var(--line); padding: 0 16px; margin: 8px 0 4px; }

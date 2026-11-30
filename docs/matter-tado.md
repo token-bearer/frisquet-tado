@@ -40,3 +40,11 @@ node lire_thermostat.mjs suivre                 # température, consigne, humidi
 `outils/matter/.matter-data/` (certificats du fabric « frisquet », nœuds appairés) est ignoré par git : ne jamais le committer.
 Le script est en lecture seule (aucune écriture d'attribut, aucune commande). Retirer le contrôleur d'un thermostat :
 Maison > thermostat > Réglages > Appareils et services associés.
+
+**Dans Maison**, la passerelle apparaît comme **« Inconnu », icône grise** (constaté le 2026-11-30 sur le Bureau) : Maison
+ignore le libellé du fabric (« frisquet ») et ne reconnaît que les identifiants de fabricant officiels ; la passerelle
+utilise l'identifiant de test de matter.js (0xFFF1). Nom et icône ne sont pas réglables sans identifiant attribué par la CSA.
+
+**Passage sur le Pi** : l'appairage tient dans `.matter-data/` (clés du fabric, identité, nœuds) ; le copier sur le Pi
+(`MATTER_STOCKAGE`) ou passer par l'export (EXP-06) suffit, sans réappairer. Une seule passerelle active à la fois avec
+ce dossier. À vérifier au lot 6 : la route IPv6 vers Thread annoncée par l'Apple TV doit être acceptée par Linux.

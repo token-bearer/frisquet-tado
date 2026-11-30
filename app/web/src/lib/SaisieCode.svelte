@@ -40,6 +40,18 @@
     else if (k && saisie.length < 6) saisie += k;
   }
 
+  // clavier physique (Mac) : chiffres, ⌫, Entrée
+  $effect(() => {
+    const clavier = (e: KeyboardEvent) => {
+      if (e.metaKey || e.ctrlKey || e.altKey || bloque || !codeDefini) return;
+      if (/^\d$/.test(e.key)) { toucher(e.key); e.preventDefault(); }
+      else if (e.key === "Backspace") { toucher("⌫"); e.preventDefault(); }
+      else if (e.key === "Enter" && saisie.length >= 4 && !envoi) { valider(); e.preventDefault(); }
+    };
+    window.addEventListener("keydown", clavier);
+    return () => window.removeEventListener("keydown", clavier);
+  });
+
   async function valider() {
     envoi = true;
     const r = await essayerCode(saisie);

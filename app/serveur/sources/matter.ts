@@ -22,7 +22,7 @@ const centiemes = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ?
 // tado X : endpoint 1 thermostat (localTemperature, occupiedHeatingSetpoint en 0,01 °C), endpoint 2 humidité (0,01 %).
 export function lireNoeud(n: NoeudMatter): Omit<Piece, "maj"> | null {
   let thermostat = false, temperature = null, consigne = null, humidite = null, label = "";
-  let pile: Piece["pile"] = null;
+  let pile: Piece["pile"] = null, serie: string | null = null;
   for (const ep of n.endpoints) {
     const presents = ep.behaviors.supported;
     if ("thermostat" in presents) {
@@ -36,12 +36,14 @@ export function lireNoeud(n: NoeudMatter): Omit<Piece, "maj"> | null {
     }
     if ("relativeHumidityMeasurement" in presents) humidite = centiemes(ep.state.relativeHumidityMeasurement?.measuredValue);
     for (const cl of ["basicInformation", "bridgedDeviceBasicInformation"]) {
-      const l = ep.state[cl]?.nodeLabel;
-      if (cl in presents && typeof l === "string" && l.trim()) label = l.trim();
+      if (!(cl in presents)) continue;
+      const l = ep.state[cl]?.nodeLabel, sn = ep.state[cl]?.serialNumber;
+      if (typeof l === "string" && l.trim()) label = l.trim();
+      if (typeof sn === "string" && sn.trim()) serie = sn.trim();
     }
   }
   if (!thermostat) return null;
-  return { id: n.id, nom: label || `tado ${n.id}`, temperature, consigne, humidite, pile };
+  return { id: n.id, nom: label || `tado ${n.id}`, temperature, consigne, humidite, pile, serie };
 }
 
 export async function demarrerMatter(magasin: Magasin, stockage: string) {
@@ -80,7 +82,7 @@ export async function demarrerMatter(magasin: Magasin, stockage: string) {
       if (!n.lifecycle.isConnected) continue;
       const p = lireNoeud(n);
       if (!p || p.temperature === null) continue;
-      const cle = `${p.temperature}|${p.consigne}|${p.humidite}|${p.nom}|${p.pile}`, avant = vu.get(n.id);
+      const cle = `${p.temperature}|${p.consigne}|${p.humidite}|${p.nom}|${p.pile}|${p.serie}`, avant = vu.get(n.id);
       if (avant && avant.cle === cle && maintenant - avant.envoi < RAFRAICHIR_MS) continue;
       vu.set(n.id, { cle, envoi: maintenant });
       magasin.majPiece({ ...p, maj: maintenant });

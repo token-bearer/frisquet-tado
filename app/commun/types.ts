@@ -12,6 +12,7 @@ export interface Piece {
   humidite: number | null;      // %
   maj: number | null;           // horodatage ms de la dernière mesure acceptée
   pile?: "ok" | "faible" | "critique" | null;   // Matter powerSource.batChargeLevel
+  serie?: string | null;        // numéro de série (Matter basicInformation.serialNumber), pour reconnaître le thermostat
 }
 
 // Pièce telle que l'interface la reçoit : mesure + état calculé.

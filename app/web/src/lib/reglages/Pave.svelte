@@ -8,6 +8,25 @@
     if (k === "⌫") valeur = valeur.slice(0, -1);
     else if (valeur.length < max) valeur += k;
   }
+
+  // Depuis un Mac ou un téléphone : chiffres au clavier, ⌫, et collage (⌘V) d'un code copié ailleurs
+  // (« 1234-567-8901 » de Maison : seuls les chiffres, et la touche « extra », sont gardés).
+  const garder = (t: string) => [...t].filter((c) => /\d/.test(c) || (extra && c === extra) || (extra === "," && c === ".")).map((c) => (c === "." && extra === "," ? "," : c)).join("");
+  $effect(() => {
+    const clavier = (e: KeyboardEvent) => {
+      if (e.metaKey || e.ctrlKey || e.altKey || (e.target as HTMLElement)?.tagName === "INPUT") return;
+      if (/^\d$/.test(e.key) || (extra && e.key === extra)) { toucher(e.key); e.preventDefault(); }
+      else if (e.key === "Backspace") { toucher("⌫"); e.preventDefault(); }
+    };
+    const coller = (e: ClipboardEvent) => {
+      if ((e.target as HTMLElement)?.tagName === "INPUT") return;
+      const t = garder(e.clipboardData?.getData("text") ?? "");
+      if (t) { valeur = t.slice(0, max); e.preventDefault(); }
+    };
+    window.addEventListener("keydown", clavier);
+    window.addEventListener("paste", coller);
+    return () => { window.removeEventListener("keydown", clavier); window.removeEventListener("paste", coller); };
+  });
 </script>
 
 <div class="affiche num" class:erreur={!!erreur}>
