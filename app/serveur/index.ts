@@ -14,7 +14,7 @@ import { creerSysteme } from "./systeme.ts";
 import { Sauvegarde } from "./sauvegarde.ts";
 import { Acces, codeValide, ecrireCookie, lireCookie } from "./acces.ts";
 import type { FastifyReply, FastifyRequest } from "fastify";
-import { demarrerOfv } from "./ofv.ts";
+import { demarrerOfv, urlSansMdp } from "./ofv.ts";
 import { demarrerSimulationPieces, simulerChaudiere } from "./sources/simulation.ts";
 import { demarrerMatter } from "./sources/matter.ts";
 import { demarrerMeteo } from "./sources/meteo.ts";
@@ -252,4 +252,4 @@ if (fs.existsSync(DIST)) await app.register(fastifyStatic, { root: DIST });
 else app.get("/", async () => "Interface non compilée : npm run build (ou npm run dev → http://localhost:5173)");
 
 await app.listen({ port: config.port, host: config.host });
-console.log(`[app] http://localhost:${config.port}  pièces=${config.sourcePieces}  mqtt=${config.mqttUrl || "non (chaudière simulée)"}  écriture OFV=${config.ofvEcriture ? "OUI" : "non"}  données=${config.donnees}`);
+console.log(`[app] http://localhost:${config.port}  pièces=${config.sourcePieces}  mqtt=${config.mqttUrl ? urlSansMdp(config.mqttUrl) : "non (chaudière simulée)"}  écriture OFV=${config.ofvEcriture ? "OUI" : "non"}  données=${config.donnees}`);

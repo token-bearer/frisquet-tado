@@ -8,7 +8,11 @@ import type { Systeme } from "../commun/types.ts";
 
 function lireGit(racine: string) {
   try {
-    const [commit, date] = execFileSync("git", ["log", "-1", "--format=%h %ct"], { cwd: racine, encoding: "utf8", timeout: 2_000 }).trim().split(" ");
+    // Sur le Pi, pas de dépôt git : app/.commit est écrit par deploiement/pi/deployer.sh.
+    const fichier = path.join(racine, ".commit");
+    const texte = fs.existsSync(fichier) ? fs.readFileSync(fichier, "utf8")
+      : execFileSync("git", ["log", "-1", "--format=%h %ct"], { cwd: racine, encoding: "utf8", timeout: 2_000, stdio: ["ignore", "pipe", "ignore"] });
+    const [commit, date] = texte.trim().split(" ");
     return { commit, date: Number(date) * 1000 };
   } catch {
     return { commit: null, date: null };

@@ -8,7 +8,7 @@
 | Waveshare **PoE M.2 HAT+ (C)** | WV31536 | PoE 802.3af/at → 5 V jusqu'à 4,5 A (25 W), emplacement NVMe M.2 (NVMe seulement), compatible Active Cooler, header 40 broches traversant |
 | Raspberry Pi **Touch Display 2** 5" | SC1975 | 720 × 1280 (portrait), DSI, tactile ; interface en Chromium kiosk |
 | Active Cooler officiel | SC1148 | refroidissement |
-| Stockage | microSD A2 (32–64 Go) | suffisant ; SSD NVMe facultatif (pas de SATA sur ce HAT) |
+| Stockage | SSD NVMe 2230 Micron 2500 512 Go (système) + microSD 64 Go (secours) | NVMe seulement sur ce HAT (pas de SATA) ; lien PCIe Gen2/3 |
 | Heltec WiFi LoRa 32 **V3** | (déjà possédé) | pont radio 868 MHz sous OpenFrisquetVisio ; alimenté par un port USB du Pi, dialogue en Wi-Fi/MQTT |
 
 - Port du switch UniFi à régler en **PoE+ (802.3at)** pour le Pi 5 + écran + Heltec.

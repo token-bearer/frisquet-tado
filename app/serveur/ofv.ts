@@ -16,26 +16,30 @@ const SUJETS: Record<string, keyof Chaudiere> = {
   "sondeExterieure/temperatureExterieure": "temperatureExterieure",
 };
 
+// URL sans mot de passe, pour la console et le journal (visible dans l'interface).
+export const urlSansMdp = (url: string) => url.replace(/\/\/([^:@/]+):[^@/]*@/, "//$1:•••@");
+
 const valeur = (brut: string) => {
   const n = Number(brut);
   return brut.trim() !== "" && Number.isFinite(n) ? n : brut;
 };
 
 export function demarrerOfv(magasin: Magasin, url: string, base: string, ecriture: boolean) {
+  const affiche = urlSansMdp(url);
   const client = mqtt.connect(url, { clientId: `frisquet-app-${process.pid}`, reconnectPeriod: 5_000 });
   magasin.attendreSujetsOfv(Object.keys(SUJETS));   // OFV-01 : « jamais » tant qu'un sujet attendu n'est pas reçu
   let etat: "jamais" | "connecte" | "perdu" = "jamais";
 
   client.on("connect", () => {
-    console.log(`[ofv] connecté à ${url}, abonnement ${base}/#`);
+    console.log(`[ofv] connecté à ${affiche}, abonnement ${base}/#`);
     magasin.majLiens({ mqtt: true });
     client.subscribe(`${base}/#`);
-    magasin.noter({ categorie: "lien", gravite: etat === "perdu" ? "retour" : "info", titre: etat === "perdu" ? "MQTT rétabli" : "MQTT connecté", detail: `${url}, sujets ${base}/#` });
+    magasin.noter({ categorie: "lien", gravite: etat === "perdu" ? "retour" : "info", titre: etat === "perdu" ? "MQTT rétabli" : "MQTT connecté", detail: `${affiche}, sujets ${base}/#` });
     etat = "connecte";
   });
   client.on("close", () => {
     magasin.majLiens({ mqtt: false });
-    if (etat === "connecte") magasin.noter({ categorie: "lien", gravite: "warn", titre: "MQTT perdu", detail: `${url}, nouvel essai toutes les 5 s` });
+    if (etat === "connecte") magasin.noter({ categorie: "lien", gravite: "warn", titre: "MQTT perdu", detail: `${affiche}, nouvel essai toutes les 5 s` });
     if (etat === "connecte") etat = "perdu";
   });
   client.on("error", (e) => console.warn(`[ofv] ${e.message}`));

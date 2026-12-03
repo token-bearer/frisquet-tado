@@ -29,7 +29,7 @@ Détails : [docs/architecture.md](docs/architecture.md). Ancienne carte maison e
 | `app/web/` | interface Svelte (pages conçues à 720 × 1280 portrait, réduites par `zoom` ailleurs ; `?coffret` = écran du kiosk) |
 | `ofv/` | firmware du Heltec : correctif local + script de mise à jour de l'amont ([docs/ofv.md](docs/ofv.md)) |
 | `outils/matter/` | test de lecture des tado X (`lire_thermostat.mjs`), fabric « frisquet » déjà appairé |
-| `deploiement/pi/` | procédure d'installation, service systemd, mosquitto, kiosk |
+| `deploiement/pi/` | procédure (README), `installer.sh` (Pi), `deployer.sh` (Mac), service systemd, mosquitto, kiosk |
 | `specifications/` | cahier des charges v1 validé (questions tranchées dans `99-questions-ouvertes.md`), maquettes HTML dans `maquettes/` |
 | `docs/` | architecture, matériel, protocole radio, Matter/tado, OFV |
 
@@ -82,8 +82,11 @@ Aperçu dans le navigateur intégré : `.claude/launch.json` (`app-dev` sur 5173
     coffret, import vérifié (format, version, liens refusés, intégrité SQLite) puis remplacement après arrêt propre et
     redémarrage (systemd sur le Pi ; en dev, écriture dans `app/.redemarrage.js`, importé et donc surveillé par `node --watch`), état d'avant gardé
     dans `donnees/avant-import/` (retour arrière) ; 5 tado appairés et lus en réel ;
-  - lot 6, Pi : installation et kiosk (EXP-01 à 04), clé USB pour la sauvegarde, stockage microSD / NVMe et migration
-    (DON-08 à 10), capteur de présence (CFG-02b).
+  - lot 6, Pi : ✅ installation (`deploiement/pi/` : flash par USB-C en mode RPIBOOT, système sur **NVMe**, `installer.sh`
+    en sudo sur le Pi, `deployer.sh` depuis le Mac, `ssh pi@frisquet.local` avec `~/.ssh/id_ed25519_frisquet`), service
+    systemd, kiosk Chromium `?coffret`, tactile natif ; les 5 tado sont lus par le Pi (seul contrôleur Matter actif, ne plus
+    lancer `app-dev-matter` sur le Mac). Reste : réglages réseau et heure (EXP-01 à 04), clé USB pour la sauvegarde,
+    stockage microSD / NVMe (DON-08 à 10), rétroéclairage réel en veille, capteur de présence (CFG-02b), raccordement OFV au broker du Pi.
 - À faire **P2 (émission, sur demande explicite)** : envoi ambiance / consigne / mode confort permanent (REG-07, OFV-03),
   republication 5 min (OFV-05), correctif OFV de repli après 30 min sans message (GF-04, OFV-06), procédure de secours (EXP-07), Frisquet Connect émulé (CON-01 à 03).
 - **P3** : sonde extérieure émulée (EXT-03), export CSV, publication MQTT pour la domotique.
