@@ -65,6 +65,19 @@ REGLE
 udevadm control --reload
 udevadm trigger --subsystem-match=backlight
 
+echo "== Clé USB de sauvegarde (CFG-07) : le service, hors session graphique, monte et démonte les clés par udisks2"
+cat > /etc/polkit-1/rules.d/50-frisquet-usb.rules <<REGLE
+// Passerelle Frisquet : l'application (utilisateur $UTILISATEUR) monte une clé USB le temps d'un export ou d'un import.
+// Disques internes (NVMe) exclus : ils relèvent de filesystem-mount-system, non accordé ici.
+polkit.addRule(function (action, subject) {
+  if (subject.user == "$UTILISATEUR" && [
+      "org.freedesktop.udisks2.filesystem-mount",
+      "org.freedesktop.udisks2.filesystem-mount-other-seat",
+      "org.freedesktop.udisks2.filesystem-unmount-others"
+    ].indexOf(action.id) >= 0) return polkit.Result.YES;
+});
+REGLE
+
 echo "== Service systemd"
 install -m 0644 "$ICI/frisquet.service" /etc/systemd/system/frisquet.service
 systemctl daemon-reload
@@ -84,6 +97,13 @@ chown "$UTILISATEUR:$UTILISATEUR" "$AUTOSTART"
 # dans Chromium. On le rend natif ; l'outil « Écran » de Raspberry Pi OS peut réécrire ce fichier.
 RC=/home/$UTILISATEUR/.config/labwc/rc.xml
 [ -f "$RC" ] && sed -i 's/mouseEmulation="yes"/mouseEmulation="no"/' "$RC"
+# Clé USB : le panneau de Raspberry Pi OS (lancé sous le kiosk) la monterait dès le branchement et la laisserait montée ;
+# l'application la monte elle-même le temps d'un export ou d'un import (CFG-07).
+PANNEAU=/home/$UTILISATEUR/.config/wf-panel-pi/wf-panel-pi.ini
+en_pi mkdir -p "$(dirname "$PANNEAU")"
+en_pi touch "$PANNEAU"
+grep -q '^\[panel\]' "$PANNEAU" || echo '[panel]' >> "$PANNEAU"
+sed -i -e '/^ejecter_automount=/d' -e '/^\[panel\]/a ejecter_automount=false' "$PANNEAU"
 
 echo
 systemctl --no-pager --lines=5 status frisquet || true

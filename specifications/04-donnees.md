@@ -8,7 +8,7 @@
 | DON-04 | **Réglages** et mode courant persistés (fichier JSON à côté de la base), relus au démarrage. Les variables d'environnement ne gardent que l'infrastructure (port, MQTT, chemin Matter, `OFV_ECRITURE`). | P1 | Acquis |
 | DON-05 | Export CSV de l'historique depuis la page Historique. | P3 | Plus tard |
 | DON-06 | Écritures limitées (lot par minute) pour ménager le support. | P1 | Acquis |
-| DON-08 | **Support de stockage** des données (base, journal, réglages) : microSD ou **SSD NVMe** s'il est présent sur le HAT M.2, choisi dans les Réglages (CFG-09). | P1 | Acquis |
-| DON-09 | Changement de support avec données existantes : **migration à la validation**, avec **barre de progression**. | P1 | Acquis |
-| DON-10 | Déroulé de la migration : copie pendant que l'app tourne, courte pause des écritures pour la fin de copie, vérification d'intégrité SQLite, bascule, ancienne copie gardée jusqu'à confirmation (retour arrière possible). Échec → on reste sur l'ancien support, alerte. Support choisi absent au démarrage → repli sur la microSD avec alerte. Un SSD vierge peut être formaté depuis l'interface après confirmation explicite. | P1 | Acquis |
+| DON-08 | **Support de stockage** : système et données (base, journal, réglages) sur le **SSD NVMe** du HAT M.2, sur lequel le Pi démarre ; la microSD reste vide dans le Pi, en secours (on y écrit un système de dépannage depuis le Mac en mode RPIBOOT si le SSD lâche). Pas de choix du support dans l'interface. *Simplifié le 2026-12-04 : le Pi est installé directement sur le NVMe.* | P1 | Acquis |
+| ~~DON-09~~ | ~~Changement de support avec migration~~ → **abandonné** (2026-12-04) : un seul support, le NVMe (DON-08). | — | Abandonné |
+| ~~DON-10~~ | ~~Déroulé de la migration microSD → SSD, formatage d'un SSD vierge~~ → **abandonné** (2026-12-04), avec DON-09. | — | Abandonné |
 | DON-07 | Publication de l'état de la passerelle sur MQTT (`passerelle/…`) pour une domotique future (Home Assistant). | P3 | Plus tard |

@@ -1,12 +1,13 @@
 <script lang="ts">
   // Page Réglages (PG-03, CFG-01 à 09, maquette specifications/maquettes/reglages.html) : liste des rubriques en trois
-  // groupes ; chaque changement est appliqué tout de suite (PATCH /api/reglages). Code d'accès : lot 5 ; réseau, stockage,
-  // sauvegarde et capteur de présence : lot 6 (affichage en lecture seule en attendant).
+  // groupes ; chaque changement est appliqué tout de suite (PATCH /api/reglages). Réseau et capteur de présence : lecture
+  // seule en attendant ; sauvegarde par clé USB sur l'écran du coffret (?coffret), par fichier depuis le réseau.
   import { BORNES, type Etat, type PieceAffichee, type Reglages, type Systeme } from "../../../commun/types.ts";
   import {
-    appairer, appliquerImport, attendreRedemarrage, changerCode, envoyerArchive, exclurePiece, exporterSauvegarde, lireAcces, lireSauvegarde,
+    appairer, appliquerImport, attendreRedemarrage, changerCode, envoyerArchive, exclurePiece, exporterSauvegarde, exporterSurCle,
+    importerDepuisCle, lireAcces, lireCle, lireSauvegarde,
     lireSysteme, modifierReglages, reglagesParDefaut, retirerPiece, revenirAvantImport,
-    type EtatAcces, type EtatSauvegarde, type RefusCode, type ResumeImport,
+    type EtatAcces, type EtatCle, type EtatSauvegarde, type RefusCode, type ResumeImport,
   } from "../lib/connexion.svelte.ts";
   import { fr, ilYa } from "../lib/format.ts";
   import { temps } from "../lib/meteo.ts";
@@ -41,6 +42,18 @@
   const lireSauv = async () => (sauv = await lireSauvegarde());
   $effect(() => { lireSauv(); });
   let sansHistorique = $state(false);
+  // Écran du coffret (kiosk ?coffret) : l'archive passe par une clé USB branchée sur le Pi, relue toutes les 4 s.
+  const COFFRET = new URLSearchParams(location.search).has("coffret");
+  let cle = $state<{ cle: EtatCle | null } | { erreur: string } | null>(null);
+  let nomCle = $state("");
+  const lireCleUsb = async () => (cle = await lireCle());
+  $effect(() => {
+    if (!COFFRET || vue !== "sauvegarde") return;
+    lireCleUsb();
+    const t = setInterval(lireCleUsb, 4000);
+    return () => clearInterval(t);
+  });
+  let cleBranchee = $derived(!!cle && "cle" in cle && !!cle.cle);
   let archive = $state<File | null>(null);
   let resume = $state<ResumeImport | null>(null);
   let choixFichier = $state<HTMLInputElement>();
@@ -51,11 +64,18 @@
     saisie = "";
     if (quoi === "export") {
       feuille = { type: "codeSauvegarde", quoi, attente: true };
-      const r = await exporterSauvegarde(code, !sansHistorique);
+      const r = COFFRET ? await exporterSurCle(code, !sansHistorique) : await exporterSauvegarde(code, !sansHistorique);
       if ("erreur" in r) { feuille = { type: "codeSauvegarde", quoi, erreur: refus(r) }; return; }
       fermer();
-      annoncer(`${r.nom} téléchargé`);
+      annoncer(COFFRET ? `${r.nom} écrit sur la clé · elle peut être retirée` : `${r.nom} téléchargé`);
       lireSauv();
+      if (COFFRET) lireCleUsb();
+    } else if (quoi === "importCle" && nomCle) {
+      feuille = { type: "codeSauvegarde", quoi, attente: true };
+      const r = await importerDepuisCle(code, nomCle);
+      if ("erreur" in r) { feuille = { type: "codeSauvegarde", quoi, erreur: refus(r) }; return; }
+      resume = r;
+      feuille = { type: "verifiee" };
     } else if (quoi === "import" && archive) {
       feuille = { type: "codeSauvegarde", quoi, attente: true };
       const r = await envoyerArchive(archive, code);
@@ -143,7 +163,7 @@
     | { type: "appairage"; etat: "encours" | "echec"; erreur?: string }
     | { type: "nommer"; id: string; choix: string }
     | { type: "coord"; quoi: "latitude" | "longitude" }
-    | { type: "codeSauvegarde"; quoi: "export" | "import" | "revenir"; erreur?: string; attente?: boolean }
+    | { type: "codeSauvegarde"; quoi: "export" | "import" | "importCle" | "revenir"; erreur?: string; attente?: boolean }
     | { type: "verifiee" }
     | { type: "redemarrage"; titre: string; etat: "encours" | "echec" }
     | { type: "nouveauCode" }
@@ -435,13 +455,13 @@
           {@const s = sys.stockage}
           {@const util = 1 - s.libre / s.total}
           <div class="support">
-            <div class="haut"><b>Disque actuel<span class="tag actuel">actuel</span></b><span>{go(s.libre)} libres</span></div>
+            <div class="haut"><b>{s.support ?? "Disque"}</b><span>{go(s.libre)} libres sur {go(s.total)}</span></div>
             <div class="jauge-h"><i style:width="{util * 100}%" style="background:var(--ext)"></i></div>
             <div class="det"><span>données {s.donnees === null ? "—" : `${Math.round(s.donnees / 1024 ** 2)} Mo`}</span><span>{Math.round(util * 100)} % utilisés</span></div>
           </div>
         {:else}<p class="aide vide">Lecture…</p>{/if}
       </div>
-      {@render plusTard("lot 6", "Détection de la microSD et du SSD NVMe, préparation d'un SSD vierge et migration des données avec retour arrière (DON-08 à 10).")}
+      <p class="aide">Le système et les données sont sur le SSD NVMe ; la microSD reste vide dans le Pi, en secours (DON-08).</p>
     </div>
 
   {:else if vue === "sauvegarde"}
@@ -454,17 +474,35 @@
         <div class="ligne">{@render ligne("Sans historique", sansHistorique ? "archive légère : réglages, code et appairages" : "réglages, code, appairages, historique et journal")}{@render bascule(sansHistorique, "Exporter sans historique", () => (sansHistorique = !sansHistorique))}</div>
         <div class="ligne">{@render ligne("Dernier export", "")}<span class="val mute">{sauv?.dernierExport ? dateLongue(sauv.dernierExport) : "jamais"}</span></div>
       </div>
-      <button type="button" class="btn prim plein" disabled={!sauv?.codeDefini} onclick={() => { saisie = ""; feuille = { type: "codeSauvegarde", quoi: "export" }; }}>{@render ico("sauvegarde")}Télécharger l'archive</button>
-      <div class="carte"><h3>Importer</h3>
-        <div class="ligne">{@render ligne("Archive depuis cet appareil", "vérifiée avant, puis redémarrage de l'app")}</div>
-      </div>
-      <input type="file" accept=".gz,.tgz,application/gzip" hidden bind:this={choixFichier}
-        onchange={() => { archive = choixFichier?.files?.[0] ?? null; if (choixFichier) choixFichier.value = ""; if (archive) { saisie = ""; feuille = { type: "codeSauvegarde", quoi: "import" }; } }} />
-      <button type="button" class="btn sec plein" disabled={!sauv?.codeDefini} onclick={() => choixFichier?.click()}>{@render ico("importer")}Envoyer une archive…</button>
+      {#if COFFRET}
+        <div class="carte"><div class="ligne">{@render ligne("Clé USB", cleBranchee ? "branchée sur le Pi · montée seulement pendant l'export ou l'import" : "brancher une clé sur un port USB du Pi")}
+          {#if cle && "erreur" in cle}<span class="val alerte">{cle.erreur}</span>
+          {:else if cle?.cle}<span class="val"><span class="point"></span>{cle.cle.nom} · {cle.cle.libre === null ? "—" : `${go(cle.cle.libre)} libres`}</span>
+          {:else}<span class="val mute"><span class="point off"></span>{cle ? "aucune clé" : "…"}</span>{/if}</div></div>
+      {/if}
+      <button type="button" class="btn prim plein" disabled={!sauv?.codeDefini || (COFFRET && !cleBranchee)} onclick={() => { saisie = ""; feuille = { type: "codeSauvegarde", quoi: "export" }; }}>{@render ico("sauvegarde")}{COFFRET ? "Exporter sur la clé USB" : "Télécharger l'archive"}</button>
+      {#if COFFRET}
+        <div class="carte"><h3>Importer depuis la clé</h3>
+          {#if cle && "cle" in cle && cle.cle?.archives.length}
+            {#each cle.cle.archives as a (a.nom)}
+              <div class="ligne">{@render ligne(a.nom, `${mo(a.taille)} · ${dateLongue(a.date)}`)}<button type="button" class="btn sec" disabled={!sauv?.codeDefini} onclick={() => { nomCle = a.nom; saisie = ""; feuille = { type: "codeSauvegarde", quoi: "importCle" }; }}>Importer</button></div>
+            {/each}
+          {:else}
+            <div class="ligne">{@render ligne(cleBranchee ? "Aucune archive sur la clé" : "Pas de clé", "archives .tar.gz à la racine de la clé · vérifiées avant, puis redémarrage de l'app")}</div>
+          {/if}
+        </div>
+      {:else}
+        <div class="carte"><h3>Importer</h3>
+          <div class="ligne">{@render ligne("Archive depuis cet appareil", "vérifiée avant, puis redémarrage de l'app")}</div>
+        </div>
+        <input type="file" accept=".gz,.tgz,application/gzip" hidden bind:this={choixFichier}
+          onchange={() => { archive = choixFichier?.files?.[0] ?? null; if (choixFichier) choixFichier.value = ""; if (archive) { saisie = ""; feuille = { type: "codeSauvegarde", quoi: "import" }; } }} />
+        <button type="button" class="btn sec plein" disabled={!sauv?.codeDefini} onclick={() => choixFichier?.click()}>{@render ico("importer")}Envoyer une archive…</button>
+      {/if}
       {#if sauv?.precedent}
         <div class="carte"><div class="ligne">{@render ligne("État avant l'import", `gardé depuis le ${dateLongue(sauv.precedent)}`)}<button type="button" class="btn danger" onclick={() => { saisie = ""; feuille = { type: "codeSauvegarde", quoi: "revenir" }; }}>Revenir</button></div></div>
       {/if}
-      <p class="aide">L'archive se <b>télécharge</b> et s'<b>envoie</b> depuis ce navigateur ; sur l'écran du coffret, elle passera par une <b>clé USB</b> (lot 6). Elle contient les <b>clés du réseau Matter</b> : code demandé à chaque fois, même sur le coffret ; ne jamais la mettre dans git. Aucune sauvegarde automatique.</p>
+      <p class="aide">{#if COFFRET}Sur l'écran du coffret, l'archive passe par une <b>clé USB</b> ; depuis un navigateur du réseau, elle se télécharge et s'envoie directement.{:else}L'archive se <b>télécharge</b> et s'<b>envoie</b> depuis ce navigateur ; sur l'écran du coffret, elle passe par une <b>clé USB</b>.{/if} Elle contient les <b>clés du réseau Matter</b> : code demandé à chaque fois, même sur le coffret ; ne jamais la mettre dans git. Aucune sauvegarde automatique.</p>
     </div>
   {/if}
   </div>
@@ -535,8 +573,8 @@
 
       {:else if feuille.type === "codeSauvegarde"}
         {@const f = feuille}
-        <h2>{f.quoi === "export" ? "Exporter" : f.quoi === "import" ? "Importer" : "Revenir"} : code d'accès</h2>
-        <p>L'archive contient les clés du réseau Matter : le code est demandé à chaque fois, même ici.{f.quoi === "import" && archive ? ` Archive : ${archive.name} (${mo(archive.size)}).` : ""}</p>
+        <h2>{f.quoi === "export" ? "Exporter" : f.quoi === "revenir" ? "Revenir" : "Importer"} : code d'accès</h2>
+        <p>L'archive contient les clés du réseau Matter : le code est demandé à chaque fois, même ici.{f.quoi === "import" && archive ? ` Archive : ${archive.name} (${mo(archive.size)}).` : f.quoi === "importCle" ? ` Archive : ${nomCle} (clé USB).` : ""}</p>
         <Pave bind:valeur={saisie} max={6} format={masque} erreur={saisie ? null : f.erreur ?? null} vide={f.attente ? "…" : "—"} />
         <div class="boutons">
           <button type="button" class="btn sec" onclick={fermer}>Annuler</button>
@@ -646,6 +684,7 @@
   .lib .warn { color: var(--warn); }
   .val { font-size: 19px; text-align: right; white-space: nowrap; }
   .val.mute { color: var(--muted); }
+  .val.alerte { color: var(--alert); white-space: normal; font-size: 15px; }
   .aide { font-size: 14px; color: var(--muted); line-height: 1.45; margin: 0 4px; }
   .aide b { color: var(--fg); font-weight: 500; }
   .aide.vide { padding: 16px 0; text-align: center; }
@@ -679,9 +718,10 @@
   .boutons .btn { flex: 1 1 0; }
   .point { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: var(--ok); margin-right: 8px; vertical-align: middle; }
   .point.warn { background: var(--warn); }
+  .point.off { background: var(--dim); }
   /* .lib .tag : plus précis que « .lib span » (14 px), sinon l'étiquette grossit (même taille que sur l'accueil) */
   .tag, .lib .tag { font-size: 10px; line-height: normal; letter-spacing: 0.08em; text-transform: uppercase; border-radius: 999px; padding: 1px 6px; border: 1px solid; font-weight: 500; }
-  .tag.cible { color: var(--ok); } .tag.muette { color: var(--warn); } .tag.exclue { color: var(--muted); } .tag.actuel { color: var(--set); }
+  .tag.cible { color: var(--ok); } .tag.muette { color: var(--warn); } .tag.exclue { color: var(--muted); }
   .piece .lib { cursor: pointer; flex: 1 1 auto; background: none; border: 0; padding: 0; }
   .piece.exclue .lib b { color: var(--muted); }
   .lib .serie { font-family: var(--font-mono); font-size: 13px; color: var(--dim); }

@@ -12,6 +12,7 @@ import { BORNES, charger, enregistrer, REGLAGES_DEFAUT } from "./reglages.ts";
 import { Base, echantillonner, MIN } from "./base.ts";
 import { creerSysteme } from "./systeme.ts";
 import { creerEcran } from "./ecran.ts";
+import { ecrireSurCle, lireCle, lireSurCle } from "./usb.ts";
 import { Sauvegarde } from "./sauvegarde.ts";
 import { Acces, codeValide, ecrireCookie, lireCookie } from "./acces.ts";
 import type { FastifyReply, FastifyRequest } from "fastify";
@@ -159,6 +160,35 @@ app.post<{ Body: Buffer }>("/api/sauvegarde/import", async (req, rep) => {
   let nom = "archive.tar.gz";
   try { nom = decodeURIComponent(String(req.headers["x-nom-fichier"] ?? nom)).slice(0, 120); } catch { /* nom illisible */ }
   const r = await sauvegarde.preparer(req.body, nom);
+  return "erreur" in r ? rep.code(400).send(r) : r;
+});
+// Clé USB (CFG-07) : seulement depuis l'écran du coffret ; le code reste demandé pour l'export et l'import (EXP-06b).
+const horsCoffret = (req: FastifyRequest, rep: FastifyReply) =>
+  estLocal(req.ip) ? null : rep.code(403).send({ erreur: "clé USB : seulement depuis l'écran du coffret" });
+app.get("/api/usb", async (req, rep) => horsCoffret(req, rep) ?? { cle: await lireCle() });
+app.post<{ Body: { code: string; historique: boolean } }>("/api/sauvegarde/usb/export", async (req, rep) => {
+  if (horsCoffret(req, rep)) return rep;
+  const refus = codeRefuse(req.body?.code, req.ip);
+  if (refus) return rep.code(refus.attente ? 429 : 401).send(refus);
+  const historique = req.body?.historique !== false;
+  const { fichier, nom } = await sauvegarde.exporter(historique, magasin.instantane().pieces.length);
+  try {
+    const r = await ecrireSurCle(fichier, nom);
+    if ("erreur" in r) return rep.code(400).send(r);
+    magasin.noter({ categorie: "systeme", gravite: "info", titre: `Sauvegarde exportée sur clé USB${historique ? "" : " sans historique"}`, detail: r.nom, origine: origine(req.ip) });
+    return r;
+  } finally {
+    fs.rmSync(fichier, { force: true });
+  }
+});
+app.post<{ Body: { code: string; nom: string } }>("/api/sauvegarde/usb/import", async (req, rep) => {
+  if (horsCoffret(req, rep)) return rep;
+  const refus = codeRefuse(req.body?.code, req.ip);
+  if (refus) return rep.code(refus.attente ? 429 : 401).send(refus);
+  const nom = String(req.body?.nom ?? "");
+  const contenu = await lireSurCle(nom);
+  if (!Buffer.isBuffer(contenu)) return rep.code(400).send(contenu);
+  const r = await sauvegarde.preparer(contenu, nom);
   return "erreur" in r ? rep.code(400).send(r) : r;
 });
 app.post<{ Body: { jeton: string } }>("/api/sauvegarde/appliquer", async (req, rep) => {

@@ -157,6 +157,27 @@ const poster = async (url: string, corps: unknown): Promise<{ redemarrage: true 
     return { erreur: "serveur injoignable" };
   }
 };
+// Clé USB branchée sur le Pi (CFG-07) : écran du coffret seulement.
+export interface EtatCle { nom: string; taille: number; libre: number | null; archives: { nom: string; taille: number; date: number }[] }
+export async function lireCle(): Promise<{ cle: EtatCle | null } | { erreur: string }> {
+  try {
+    const r = await fetch("/api/usb");
+    const j = await r.json();
+    return j.cle && "erreur" in j.cle ? { erreur: j.cle.erreur } : j;
+  } catch {
+    return { erreur: "serveur injoignable" };
+  }
+}
+const posterJson = async <T>(url: string, corps: unknown): Promise<T | RefusCode> => {
+  try {
+    return json<T>(await fetch(url, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(corps) }));
+  } catch {
+    return { erreur: "serveur injoignable" };
+  }
+};
+export const exporterSurCle = (code: string, historique: boolean) => posterJson<{ nom: string }>("/api/sauvegarde/usb/export", { code, historique });
+export const importerDepuisCle = (code: string, nom: string) => posterJson<ResumeImport>("/api/sauvegarde/usb/import", { code, nom });
+
 export const appliquerImport = (jeton: string) => poster("/api/sauvegarde/appliquer", { jeton });
 export const revenirAvantImport = (code: string) => poster("/api/sauvegarde/revenir", { code });
 // Attend que le serveur soit reparti après un redémarrage (import, retour arrière).

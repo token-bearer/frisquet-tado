@@ -126,7 +126,7 @@ export interface Systeme {
   temperatureCpu: number | null;   // °C (Linux)
   charge: number;                  // % (charge moyenne 1 min / nombre de cœurs)
   memoire: { totale: number; libre: number; app: number };   // octets
-  stockage: { total: number; libre: number; donnees: number | null } | null;
+  stockage: { total: number; libre: number; donnees: number | null; support: string | null } | null;
   plateforme: string;
   hote: string;
   adresses: string[];              // IPv4 du coffret

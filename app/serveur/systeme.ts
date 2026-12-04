@@ -32,6 +32,16 @@ function tailleDossier(d: string) {
   }
 }
 
+// Support du système de fichiers racine (DON-08) : SSD NVMe ou microSD sur le Pi, null ailleurs.
+function lireSupport() {
+  try {
+    const racine = fs.readFileSync("/proc/mounts", "utf8").split("\n").find((l) => l.split(" ")[1] === "/")?.split(" ")[0] ?? "";
+    return racine.includes("nvme") ? "SSD NVMe" : racine.includes("mmcblk") ? "microSD" : null;
+  } catch {
+    return null;
+  }
+}
+
 export function creerSysteme(racine: string, donnees: string) {
   const version: string = JSON.parse(fs.readFileSync(path.join(racine, "package.json"), "utf8")).version ?? "?";
   const git = lireGit(racine);
@@ -41,7 +51,7 @@ export function creerSysteme(racine: string, donnees: string) {
     let stockage: Systeme["stockage"] = null;
     try {
       const s = fs.statfsSync(donnees);
-      stockage = { total: s.blocks * s.bsize, libre: s.bavail * s.bsize, donnees: tailleDossier(donnees) };
+      stockage = { total: s.blocks * s.bsize, libre: s.bavail * s.bsize, donnees: tailleDossier(donnees), support: lireSupport() };
     } catch { /* dossier absent */ }
     return {
       version, commit: git.commit, dateCommit: git.date,
