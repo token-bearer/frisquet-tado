@@ -72,12 +72,13 @@ systemctl enable frisquet
 systemctl restart frisquet
 
 echo "== Kiosk (écran du coffret)"
-install -m 0755 "$ICI/kiosk.sh" /usr/local/bin/frisquet-kiosk
+chmod 0755 "$ICI/kiosk.sh"
+rm -f /usr/local/bin/frisquet-kiosk        # ancienne copie : le kiosk est lancé depuis le dépôt (mis à jour par deployer.sh)
 AUTOSTART=/home/$UTILISATEUR/.config/labwc/autostart
 en_pi mkdir -p "$(dirname "$AUTOSTART")"
-if [ -f "$AUTOSTART" ] && ! grep -q frisquet-kiosk "$AUTOSTART"; then cp "$AUTOSTART" "$AUTOSTART.avant-frisquet"; fi
+if [ -f "$AUTOSTART" ] && ! grep -q kiosk "$AUTOSTART"; then cp "$AUTOSTART" "$AUTOSTART.avant-frisquet"; fi
 # Remplace l'autostart système (panneau, bureau, mise en veille de l'écran) : seule l'interface s'affiche.
-echo "/usr/local/bin/frisquet-kiosk &" > "$AUTOSTART"
+echo "$ICI/kiosk.sh &" > "$AUTOSTART"
 chown "$UTILISATEUR:$UTILISATEUR" "$AUTOSTART"
 # Tactile : Raspberry Pi OS convertit le toucher en souris (mouseEmulation), ce qui empêche le défilement au doigt
 # dans Chromium. On le rend natif ; l'outil « Écran » de Raspberry Pi OS peut réécrire ce fichier.

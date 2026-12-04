@@ -9,7 +9,7 @@ Procédure validée le 2026-12-03 : Pi 5 2 Go, Raspberry Pi OS Trixie 64 bits (b
 | `deployer.sh` | depuis le Mac : copie le code du dépôt (hors fichiers ignorés), `npm ci`, compilation, relance du service (sans `sudo`) |
 | `frisquet.service` | service systemd (utilisateur `pi`, relance automatique) |
 | `mosquitto.conf`, `mosquitto.acl` | broker local, ouvert au réseau avec mot de passe ; droits par compte (app en lecture seule) |
-| `kiosk.sh` | attend le serveur puis ouvre Chromium en plein écran sur `http://localhost:8080/?coffret` |
+| `kiosk.sh` | lancé par l'autostart labwc depuis le dépôt : attend le serveur, ouvre Chromium (Wayland) en plein écran sur `http://localhost:8080/?coffret` et le relance s'il se ferme |
 
 ## 1. Écrire le système (depuis le Mac, par le câble USB-C du Pi)
 
@@ -71,6 +71,8 @@ deploiement/pi/deployer.sh            # SSH_OPTS=-6 pour forcer l'IPv6 ; PI=pi@<
 - **Écran** : Touch Display 2 détecté sans `dtoverlay` (DSI-2), en portrait natif.
 - **Tactile** : Raspberry Pi OS émule une souris (`mouseEmulation="yes"` dans `~/.config/labwc/rc.xml`), ce qui bloque
   le défilement au doigt dans Chromium ; l'installeur le passe à `no`. L'outil « Écran » du bureau peut le réécrire.
+- **Mise à jour de l'interface** : après un déploiement, la page se recharge d'elle-même à la reconnexion si le script
+  compilé a changé (sinon le kiosk garde l'ancienne version indéfiniment).
 - **sudo** demande le mot de passe : `deployer.sh` relance donc le service par `SIGTERM` (arrêt propre, systemd relance).
 - **Journal** : l'URL MQTT est affichée sans son mot de passe.
 - **SSH depuis le Terminal du Mac** : l'IPv4 a parfois expiré alors que le ping passait (filtre réseau côté Mac

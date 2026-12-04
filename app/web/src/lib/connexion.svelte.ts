@@ -3,9 +3,26 @@ import type { Etat, Evenement, Historique, Mode, Systeme } from "../../../commun
 
 export const connexion = $state<{ etat: Etat | null; en_ligne: boolean }>({ etat: null, en_ligne: false });
 
+// Après un redémarrage du serveur (déploiement), la page garde son ancien code : le kiosk du coffret ne se recharge
+// jamais seul. À la reconnexion, on recharge si l'interface servie a changé (nom du script compilé ; rien en dev Vite).
+async function nouvelleVersion() {
+  try {
+    const html = await (await fetch("/", { cache: "no-store" })).text();
+    const script = html.match(/assets\/index-[\w-]+\.js/)?.[0];
+    return !!script && !document.querySelector(`script[src*="${script}"]`);
+  } catch {
+    return false;
+  }
+}
+
+let reconnexion = false;
 function ouvrir() {
   const ws = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/ws`);
-  ws.onopen = () => (connexion.en_ligne = true);
+  ws.onopen = async () => {
+    connexion.en_ligne = true;
+    if (reconnexion && (await nouvelleVersion())) location.reload();
+    reconnexion = true;
+  };
   ws.onmessage = (e) => { connexion.etat = JSON.parse(e.data); };
   ws.onclose = () => {
     connexion.en_ligne = false;
