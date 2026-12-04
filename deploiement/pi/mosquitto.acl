@@ -1,0 +1,14 @@
+# /etc/mosquitto/acl — droits par compte ; tout ce qui n'est pas listé est refusé.
+# OpenFrisquetVisio s'abonne à des commandes …/set : z1/ecrasementConsigne/set=ON active l'écrasement du satellite,
+# donc l'ÉMISSION 868 MHz. Seul le compte ofv (mot de passe connu du seul Heltec) peut écrire sous frisquet/.
+
+# Application (P1, écoute seule) : lecture seule. En P2, ajouter seulement :
+#   topic write frisquet/z1/temperatureAmbiante/set
+#   topic write frisquet/z1/temperatureConsigne/set
+user frisquet
+topic read frisquet/#
+
+# OpenFrisquetVisio : états, disponibilité et découverte Home Assistant
+user ofv
+topic readwrite frisquet/#
+topic readwrite homeassistant/#

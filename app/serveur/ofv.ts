@@ -19,7 +19,9 @@ const SUJETS: Record<string, keyof Chaudiere> = {
 // URL sans mot de passe, pour la console et le journal (visible dans l'interface).
 export const urlSansMdp = (url: string) => url.replace(/\/\/([^:@/]+):[^@/]*@/, "//$1:•••@");
 
+// OFV publie « None » pour une grandeur encore inconnue (ex. ECS sans module Connect) : pas de valeur.
 const valeur = (brut: string) => {
+  if (brut.trim() === "None") return null;
   const n = Number(brut);
   return brut.trim() !== "" && Number.isFinite(n) ? n : brut;
 };

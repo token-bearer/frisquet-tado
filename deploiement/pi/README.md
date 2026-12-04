@@ -8,7 +8,7 @@ Procédure validée le 2026-12-03 : Pi 5 2 Go, Raspberry Pi OS Trixie 64 bits (b
 | `installer.sh` | sur le Pi, en `sudo` : Node 24, mosquitto, chromium, broker, `.env`, dépendances, service, kiosk, tactile |
 | `deployer.sh` | depuis le Mac : copie le code du dépôt (hors fichiers ignorés), `npm ci`, compilation, relance du service (sans `sudo`) |
 | `frisquet.service` | service systemd (utilisateur `pi`, relance automatique) |
-| `mosquitto.conf` | broker local, ouvert au réseau avec mot de passe |
+| `mosquitto.conf`, `mosquitto.acl` | broker local, ouvert au réseau avec mot de passe ; droits par compte (app en lecture seule) |
 | `kiosk.sh` | attend le serveur puis ouvre Chromium en plein écran sur `http://localhost:8080/?coffret` |
 
 ## 1. Écrire le système (depuis le Mac, par le câble USB-C du Pi)
@@ -55,8 +55,10 @@ sudo bash ~/frisquet/deploiement/pi/installer.sh
 sudo reboot
 ```
 
-L'installeur crée `app/.env` (`SOURCE_PIECES=matter`, `OFV_ECRITURE=0`, compte MQTT `frisquet` avec mot de passe
-aléatoire, à reporter dans le portail OFV : MQTT = IP du Pi), et remplace l'autostart du bureau par le kiosk.
+L'installeur crée `app/.env` (`SOURCE_PIECES=matter`, `OFV_ECRITURE=0`, compte MQTT `frisquet` de l'app, en lecture seule),
+le compte MQTT `ofv` du Heltec (identifiants dans `~/frisquet/ofv-mqtt.txt`, à saisir dans le portail OFV avec l'hôte
+`frisquet.local`, résolu par mDNS), l'ACL du broker (`mosquitto.acl` : seul `ofv` écrit sous
+`frisquet/`, car `z1/ecrasementConsigne/set` déclenche l'émission), et remplace l'autostart du bureau par le kiosk.
 
 ## 3. Mettre à jour
 

@@ -25,8 +25,9 @@ apt-get update
 apt-get install -y nodejs mosquitto mosquitto-clients chromium
 node -v
 
-echo "== Broker MQTT (compte frisquet, mot de passe aléatoire noté dans app/.env)"
+echo "== Broker MQTT : compte frisquet (app, lecture seule, mot de passe dans app/.env), compte ofv (Heltec)"
 install -m 0644 "$ICI/mosquitto.conf" /etc/mosquitto/conf.d/frisquet.conf
+install -m 0640 -g mosquitto "$ICI/mosquitto.acl" /etc/mosquitto/acl
 if [ ! -f "$APP/.env" ]; then
   MDP=$(openssl rand -hex 12)
   : > /etc/mosquitto/passwd
@@ -37,6 +38,15 @@ if [ ! -f "$APP/.env" ]; then
       "$APP/.env.example" > "$APP/.env"
   chown "$UTILISATEUR:$UTILISATEUR" "$APP/.env"
   chmod 600 "$APP/.env"
+fi
+# Compte du Heltec : mot de passe à saisir dans le portail OFV, lisible par pi seul (cat ~/frisquet/ofv-mqtt.txt)
+if ! grep -q '^ofv:' /etc/mosquitto/passwd; then
+  MDP_OFV=$(openssl rand -hex 12)
+  mosquitto_passwd -b /etc/mosquitto/passwd ofv "$MDP_OFV"
+  printf 'MQTT pour le portail OFV : hôte = IP du Pi, port 1883, utilisateur ofv, mot de passe %s, base frisquet\n' "$MDP_OFV" \
+    > "$RACINE/ofv-mqtt.txt"
+  chown "$UTILISATEUR:$UTILISATEUR" "$RACINE/ofv-mqtt.txt"
+  chmod 600 "$RACINE/ofv-mqtt.txt"
 fi
 chown root:mosquitto /etc/mosquitto/passwd
 chmod 640 /etc/mosquitto/passwd
