@@ -164,7 +164,16 @@
           {#if e.liens.ecritureOfv}<span class="ok">active</span><small>satellite virtuel</small>
           {:else}<span class="warn">écoute seule</span><small>OFV_ECRITURE=0</small>{/if}
         </span></div>
-        <div class="kv"><span>Mode chaudière</span><span><span>{c.modeFonctionnement ?? "—"}</span><small>zone 1 : {c.modeZ1 ?? "—"}</small></span></div>
+        <div class="kv"><span>État chaudière</span><span><span>{c.etat ?? "—"}</span><small>zone 1 : {c.modeZ1 ?? "—"}</small></span></div>
+      </div>
+
+      <div class="carte"><h3>Frisquet Connect <span>CON-02</span></h3>
+        <div class="kv"><span>Départ zone 1</span><span><span class="num">{fr(c.departZ1)} °C</span><small>consigne {fr(c.consigneDepartZ1)} °C</small></span></div>
+        <div class="kv"><span>Corps de chauffe · fumées</span><span><span class="num">{fr(c.temperatureCDC)} °C</span><small>fumées {fr(c.fumees)} °C</small></span></div>
+        <div class="kv"><span>Puissance chauffage · ECS</span><span><span class="num">{fr(c.puissanceChauffage)} kW</span><small>ECS {fr(c.puissanceECS)} kW</small></span></div>
+        <div class="kv"><span>Eau chaude</span><span><span class="num">{fr(c.temperatureECS)} °C</span><small>mode {c.modeECS ?? "—"}</small></span></div>
+        <div class="kv"><span>Gaz hier (estimé)</span><span><span class="num">{c.gazHierChauffage ?? "—"} kWh</span><small>ECS {c.gazHierECS ?? "—"} kWh</small></span></div>
+        <div class="kv"><span>Pression</span><span><span class="num">{fr(c.pression)} bar</span></span></div>
       </div>
 
       <div class="carte"><h3>Sujets reçus d'OFV <span>OFV-01</span></h3>

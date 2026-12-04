@@ -31,7 +31,11 @@ export function simulerChaudiere(magasin: Magasin) {
     const v = magasin.instantane().virtuelle;
     magasin.majChaudiere({
       ambianceZ1: v.ambiance, consigneZ1: v.consigne, modeZ1: "auto",
-      modeFonctionnement: v.deficit > 0 ? "chauffage" : "repos", temperatureExterieure: 6.2,
+      etat: v.deficit > 0 ? "Chauffage" : "Veille", temperatureExterieure: 6.2,
+      // Connect simulé (CON-02)
+      temperatureECS: 55.0, temperatureCDC: v.deficit > 0 ? 62.0 : 35.0, departZ1: v.deficit > 0 ? 45.0 : 25.0,
+      consigneDepartZ1: v.deficit > 0 ? 46.0 : 20.0, pression: 1.4, fumees: v.deficit > 0 ? 48.0 : 22.0,
+      puissanceChauffage: v.deficit > 0 ? 8.0 : 0, puissanceECS: 0, gazHierChauffage: 38, gazHierECS: 6, modeECS: "Eco",
     });
   };
   maj();

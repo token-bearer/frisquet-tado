@@ -73,7 +73,7 @@ Voir [docs/ofv.md](../docs/ofv.md) (`Connect.cpp`, lectures `0x79E0` / `0x79F2` 
 
 | Id | Exigence | Phase | Statut |
 |---|---|---|---|
-| CON-01 | Activation de l'émulation Connect dans OFV : **émission 868 MHz** et association sur la chaudière (« Partenaire › Ajouter › Connect », id `0x7E`), sur demande explicite, antenne branchée. | P2 | Acquis |
-| CON-02 | Données lues et publiées en MQTT par OFV : **consommation gaz**, température **eau chaude** (ECS), **départ chauffage** (corps de chauffe), **pression**, fumées, puissance. Sujets exacts à relever sur le broker. | P2 | Acquis |
-| CON-03 | Accueil : tuiles **Gaz 24 h** (m³ en valeur, « ≈ kWh » à droite du titre), **Eau chaude**, **Départ chauffage**, **Pression** dans le groupe Chaudière ; les autres mesures en page Diagnostic. Historisées comme les pièces (DON-01). | P2 | Acquis |
+| CON-01 | Activation de l'émulation Connect dans OFV : **émission 868 MHz** et association sur la chaudière (« Partenaire › Ajouter › Connect », id `0x7E`), sur demande explicite, antenne branchée. *Fait le 2026-12-04, avancé de P2.* | P1 | Acquis |
+| CON-02 | Données lues et publiées en MQTT par OFV : consommation de gaz **de la veille** et de l'année (kWh, chauffage et ECS), température **eau chaude** (ECS), **départ** zone 1 et sa consigne, **corps de chauffe**, **pression**, fumées, puissances, mode ECS, état chaudière. Sujets relevés dans [docs/ofv.md](../docs/ofv.md). | P1 | Acquis |
+| CON-03 | Accueil : tuiles **Gaz hier** (kWh, chauffage + ECS ; pas de m³, la conversion n'est pas connue), **Eau chaude**, **Départ** (zone 1), **Pression** dans le groupe Chaudière ; les autres mesures en page Diagnostic (carte Frisquet Connect). Départ et pression historisés (DON-01) ; graphe du gaz par jour et par mois : à faire. | P1 | Acquis |
 | CON-04 | Connect inactif (P1) ou muet : tuiles affichées « — » grisées avec la mention « Connect inactif » ou l'âge de la dernière valeur (IHM-04). | P1 | Acquis |

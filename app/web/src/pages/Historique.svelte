@@ -53,7 +53,7 @@
       val: ranger(estExt ? g.exterieur : estChaud ? g.ambiance : g.temperature, debut, pas, n),
       cons: estExt ? Array(n).fill(null) : ranger(g.consigne, debut, pas, n),
       ch: estExt ? Array(n).fill(null) : ranger(lu?.ch?.series.chauffe, debut, pas, n),
-      dep: estChaud ? ranger(g.cdc, debut, pas, n) : Array(n).fill(null),
+      dep: estChaud ? ranger(g.depart, debut, pas, n) : Array(n).fill(null),
     };
   });
 
@@ -253,8 +253,8 @@
     </section>
 
     <section class="carte">
-      <header><h2>Gaz</h2><span class="info">Frisquet Connect inactif</span></header>
-      <p class="inactif">Consommation de gaz par heure, jour ou mois avec la température extérieure : disponible avec l'émulation Frisquet Connect (P2, émission radio).</p>
+      <header><h2>Gaz</h2><span class="info">{e?.chaudiere.gazHierChauffage == null ? "Frisquet Connect inactif" : "à venir"}</span></header>
+      <p class="inactif">{e?.chaudiere.gazHierChauffage == null ? "Consommation de gaz : disponible avec l'émulation Frisquet Connect." : `Hier : ${e.chaudiere.gazHierChauffage} kWh de chauffage, ${e.chaudiere.gazHierECS ?? "—"} kWh d'eau chaude (estimation de la chaudière). Graphe par jour et par mois à venir.`}</p>
     </section>
   </div>
 

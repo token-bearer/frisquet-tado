@@ -70,10 +70,20 @@ export interface Chaudiere {
   ambianceZ1: number | null;    // vue par OpenFrisquetVisio
   consigneZ1: number | null;
   modeZ1: string | null;
-  modeFonctionnement: string | null;
+  etat: string | null;          // « Chauffage », « Chauffage ECS », « Veille », « Fonctionnement » (sans Connect), « Inconnu »
   temperatureExterieure: number | null;
+  // Frisquet Connect émulé par OFV (CON-02) : lectures 3 fois par 10 min, consommations et mode ECS toutes les heures
   temperatureECS: number | null;
-  temperatureCDC: number | null;
+  temperatureCDC: number | null;          // corps de chauffe
+  departZ1: number | null;                // départ chauffage zone 1
+  consigneDepartZ1: number | null;
+  pression: number | null;                // bar
+  fumees: number | null;                  // °C
+  puissanceChauffage: number | null;      // kW instantanés
+  puissanceECS: number | null;
+  gazHierChauffage: number | null;        // kWh de la veille
+  gazHierECS: number | null;
+  modeECS: string | null;
   maj: number | null;
 }
 

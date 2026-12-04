@@ -10,11 +10,23 @@ const SUJETS: Record<string, keyof Chaudiere> = {
   "z1/temperatureAmbiante": "ambianceZ1",
   "z1/temperatureConsigne": "consigneZ1",
   "z1/mode": "modeZ1",
-  "chaudiere/modeFonctionnement": "modeFonctionnement",
+  "chaudiere/etatChaudiere": "etat",
+  // module Connect (CON-02)
   "chaudiere/temperatureECS": "temperatureECS",
   "chaudiere/temperatureCDC": "temperatureCDC",
+  "z1/temperatureDepart": "departZ1",
+  "z1/temperatureConsigneDepart": "consigneDepartZ1",
+  "chaudiere/pression": "pression",
+  "chaudiere/temperatureFumees": "fumees",
+  "chaudiere/puissanceInstantaneeChauffage": "puissanceChauffage",
+  "chaudiere/puissanceInstantaneeECS": "puissanceECS",
+  "chaudiere/consommationChauffage": "gazHierChauffage",
+  "chaudiere/consommationECS": "gazHierECS",
+  "chaudiere/modeECS": "modeECS",
+  // sonde extérieure Frisquet : absente ici, gardée si la chaudière en publie une
   "sondeExterieure/temperatureExterieure": "temperatureExterieure",
 };
+const NON_ATTENDUS = new Set(["sondeExterieure/temperatureExterieure"]);
 
 // URL sans mot de passe, pour la console et le journal (visible dans l'interface).
 export const urlSansMdp = (url: string) => url.replace(/\/\/([^:@/]+):[^@/]*@/, "//$1:•••@");
@@ -29,7 +41,7 @@ const valeur = (brut: string) => {
 export function demarrerOfv(magasin: Magasin, url: string, base: string, ecriture: boolean) {
   const affiche = urlSansMdp(url);
   const client = mqtt.connect(url, { clientId: `frisquet-app-${process.pid}`, reconnectPeriod: 5_000 });
-  magasin.attendreSujetsOfv(Object.keys(SUJETS));   // OFV-01 : « jamais » tant qu'un sujet attendu n'est pas reçu
+  magasin.attendreSujetsOfv(Object.keys(SUJETS).filter((s) => !NON_ATTENDUS.has(s)));   // OFV-01 : « jamais » tant qu'un sujet attendu n'est pas reçu
   let etat: "jamais" | "connecte" | "perdu" = "jamais";
 
   client.on("connect", () => {

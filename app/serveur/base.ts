@@ -32,6 +32,8 @@ export function echantillonner(e: Etat): Ligne[] {
   add("chaudiere", "consigneZ1", c.consigneZ1);
   add("chaudiere", "ecs", c.temperatureECS);
   add("chaudiere", "cdc", c.temperatureCDC);
+  add("chaudiere", "depart", c.departZ1);                  // Connect (CON-03)
+  add("chaudiere", "pression", c.pression);
   add("chaudiere", "exterieur", c.temperatureExterieure);   // sonde de la chaudière, si OFV la publie
   const m = e.meteo;                                         // Open-Meteo, tant qu'elle n'est pas périmée (EXT-02)
   if (m.maj !== null && e.heure - m.maj <= HEURE) add("meteo", "exterieur", m.temperature);

@@ -42,8 +42,9 @@ export class Magasin extends EventEmitter {
       reglages: o.persiste.reglages,
       virtuelle: calculerPieceVirtuelle([], { mode: o.persiste.mode, reglages: o.persiste.reglages, maintenant }),
       chaudiere: {
-        ambianceZ1: null, consigneZ1: null, modeZ1: null, modeFonctionnement: null,
-        temperatureExterieure: null, temperatureECS: null, temperatureCDC: null, maj: null,
+        ambianceZ1: null, consigneZ1: null, modeZ1: null, etat: null, temperatureExterieure: null,
+        temperatureECS: null, temperatureCDC: null, departZ1: null, consigneDepartZ1: null, pression: null, fumees: null,
+        puissanceChauffage: null, puissanceECS: null, gazHierChauffage: null, gazHierECS: null, modeECS: null, maj: null,
       },
       meteo: { temperature: null, code: null, heures: [], jours: [], maj: null, erreur: null },
       ofv: [],

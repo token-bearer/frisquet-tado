@@ -20,7 +20,15 @@
   let cible = $derived(e.pieces.find((p) => p.id === v.cible));
   let c = $derived(e.chaudiere);
   let chaudiereFraiche = $derived(c.maj !== null && maintenant - c.maj < CHAUDIERE_PERIMEE);
-  let enChauffe = $derived(/chauff/i.test(c.modeFonctionnement ?? ""));
+  let enChauffe = $derived(/chauff/i.test(c.etat ?? ""));   // « Chauffage » ou « Chauffage ECS »
+  // Gaz : consommation de la veille estimée par la chaudière (kWh), chauffage + eau chaude
+  let gazHier = $derived(c.gazHierChauffage === null && c.gazHierECS === null ? null : (c.gazHierChauffage ?? 0) + (c.gazHierECS ?? 0));
+  let tuilesConnect = $derived([
+    ["Gaz hier", gazHier === null ? null : String(Math.round(gazHier)), "kWh", "l4", `chauffage ${c.gazHierChauffage ?? "—"} kWh · eau chaude ${c.gazHierECS ?? "—"} kWh`],
+    ["Eau chaude", c.temperatureECS === null ? null : fr(c.temperatureECS, 0), "°C", "l3", `mode ${c.modeECS ?? "—"}`],
+    ["Départ", c.departZ1 === null ? null : fr(c.departZ1, 0), "°C", "l4", `consigne de départ ${c.consigneDepartZ1 === null ? "—" : fr(c.consigneDepartZ1)} °C`],
+    ["Pression", c.pression === null ? null : fr(c.pression), "bar", "l3", "pression du circuit"],
+  ] as [string, string | null, string, string, string][]);
 
   // ---- contexte sous la jauge
   let ctx = $derived.by(() => {
@@ -112,9 +120,10 @@
           : `dernier échange radio il y a ${age(maintenant - c.maj)} (${heureSec(c.maj)})`}</span>
       </div>
     </div>
-    <!-- Frisquet Connect émulé : P2 (CON-01 à 04), tuiles inactives en P1 -->
-    {#each [["Gaz 24 h", "m³", "l4"], ["Eau chaude", "°C", "l3"], ["Départ", "°C", "l4"], ["Pression", "bar", "l3"]] as [k, u, l]}
-      <div class="tuile inactive {l}" title="Connect inactif"><span class="k">{k}</span><span class="v num">— <small>{u}</small></span></div>
+    <!-- Frisquet Connect émulé par OFV (CON-02 à 04) : « — » grisé tant qu'aucune valeur n'est reçue -->
+    {#each tuilesConnect as [k, val, u, l, titre]}
+      <div class="tuile {l}" class:inactive={val === null} title={val === null ? "Connect inactif" : titre}>
+        <span class="k">{k}</span><span class="v num">{val ?? "—"} <small>{u}</small></span></div>
     {/each}
   </div>
 

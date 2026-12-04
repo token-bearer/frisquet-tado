@@ -6,8 +6,9 @@ Réponses et commentaires **en français**, denses et techniques, sans sur-ingé
 
 ## Règles impératives
 
-- **Aucune émission sur 868 MHz** sans demande explicite de l'utilisateur. Phase actuelle = réception seule.
-  Côté app : `OFV_ECRITURE=0` par défaut ; côté OFV : satellite Z1 physique, sans Connect / sonde / satellite virtuel.
+- **Aucune nouvelle émission sur 868 MHz** sans demande explicite de l'utilisateur. Seule émission autorisée (2026-12-04) :
+  le **Connect virtuel** d'OFV (association, lectures de la mémoire chaudière ; écrit la zone seulement sur commande).
+  Côté app : `OFV_ECRITURE=0` par défaut ; côté OFV : satellite Z1 physique, sans sonde ni satellite virtuel, écrasement OFF.
 - Avant toute émission : antenne 868 MHz branchée sur l'IPEX du Heltec (pas d'émission sans antenne).
 - Ne jamais committer d'identifiants : `ofv/secrets.h`, `app/.env`, `outils/matter/.matter-data/` sont ignorés par git.
 - Ne pas modifier la logique radio (OFV) sans raison explicite ; modifications minimales.
@@ -92,7 +93,10 @@ du Pi après `ssh -6 … -L 18080:localhost:8080 -N pi@frisquet.local`, vue comm
     la box). Reste : capteur de présence (CFG-02b).
     ✅ OFV raccordé au broker du Pi (compte `ofv`, ACL : l'app en lecture seule, voir docs/ofv.md) : ambiance et consigne Z1 reçues.
 - À faire **P2 (émission, sur demande explicite)** : envoi ambiance / consigne / mode confort permanent (REG-07, OFV-03),
-  republication 5 min (OFV-05), correctif OFV de repli après 30 min sans message (GF-04, OFV-06), procédure de secours (EXP-07), Frisquet Connect émulé (CON-01 à 03).
+  republication 5 min (OFV-05), correctif OFV de repli après 30 min sans message (GF-04, OFV-06), procédure de secours (EXP-07).
+- ✅ Frisquet Connect émulé (CON-01 à 04, avancé de P2, 2026-12-04) : antenne branchée, OFV en « Connect virtuel » associé à la
+  chaudière ; tuiles Gaz hier (kWh), Eau chaude, Départ, Pression à l'Accueil, carte Connect au Diagnostic, départ et pression
+  historisés. Reste : graphe du gaz par jour et par mois (Historique).
 - **P3** : sonde extérieure émulée (EXT-03), export CSV, publication MQTT pour la domotique.
 - Hypothèses radio ouvertes et historique des captures : [docs/protocole-frisquet.md](docs/protocole-frisquet.md).
 
