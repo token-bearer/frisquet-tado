@@ -92,6 +92,9 @@ du Pi après `ssh -6 … -L 18080:localhost:8080 -N pi@frisquet.local`, vue comm
     (règle polkit), montage automatique du panneau désactivé ; ✅ réseau et heure en lecture seule (CFG-04 simplifié, réservation DHCP sur
     la box). Reste : capteur de présence (CFG-02b).
     ✅ OFV raccordé au broker du Pi (compte `ofv`, ACL : l'app en lecture seule, voir docs/ofv.md) : ambiance et consigne Z1 reçues.
+  - **Critère de fin de P1** (7 jours d'affilée sans trou) : chauffe réelle (`etatChaudiere` frais < 15 min, « Chauffage » = 1)
+    et pièces muettes historisées depuis le 2026-12-04, comparées à la demande calculée dans l'Historique ; carte
+    « Fin de l'écoute seule » au Diagnostic (`/api/continuite` : créneaux de 15 min, accord, série). Premier jour possible : 2026-12-05.
 - À faire **P2 (émission, sur demande explicite)** : envoi ambiance / consigne / mode confort permanent (REG-07, OFV-03),
   republication 5 min (OFV-05), correctif OFV de repli après 30 min sans message (GF-04, OFV-06), procédure de secours (EXP-07).
 - ✅ Frisquet Connect émulé (CON-01 à 04, avancé de P2, 2026-12-04) : antenne branchée, OFV en « Connect virtuel » associé à la

@@ -1,8 +1,8 @@
 <script lang="ts">
   // Page Diagnostic (PG-04, maquette specifications/maquettes/diagnostic.html), lecture seule. Vue État : santé des liens,
   // liaison chaudière (OFV-02), sujets reçus d'OFV (OFV-01), passerelle. Vue Journal (DON-03) : par jour, filtrable.
-  import type { Etat, Evenement, Systeme } from "../../../commun/types.ts";
-  import { lireJournal, lireSysteme } from "../lib/connexion.svelte.ts";
+  import type { Continuite, Etat, Evenement, JourContinuite, Systeme } from "../../../commun/types.ts";
+  import { lireContinuite, lireJournal, lireSysteme } from "../lib/connexion.svelte.ts";
   import { alertesEnCours } from "../lib/alertes.ts";
   import { age, fr, heureMin, heureSec, ilYa } from "../lib/format.ts";
 
@@ -68,6 +68,23 @@
   const mo = (o: number) => `${Math.round(o / 1024 ** 2)} Mo`;
   const duree = (ms: number) => { const j = Math.floor(ms / JOUR), h = Math.floor((ms % JOUR) / 3_600_000), m = Math.floor((ms % 3_600_000) / MIN); return j ? `${j} j ${h} h` : h ? `${h} h ${m} min` : `${m} min`; };
   const date = (ms: number) => new Date(ms).toLocaleDateString("fr-FR", { day: "numeric", month: "short" });
+
+  // ---- fin de P1 : 7 jours d'affilée sans trou, demande calculée et chauffe réelle comparables (relu toutes les 5 min)
+  let cont = $state<Continuite | null>(null);
+  $effect(() => {
+    const lire = async () => (cont = await lireContinuite() ?? cont);
+    lire();
+    const t = setInterval(lire, 5 * MIN);
+    return () => clearInterval(t);
+  });
+  const etatJour = (j: JourContinuite) => j.creneaux === 0 || j.complets === 0 ? "rien" : j.complets === j.creneaux ? "ok" : "trou";
+  const pct = (v: number) => `${Math.round(v * 100)}`;
+  let aujourdhui = $derived(cont?.jours.at(-1));
+  let accord = $derived.by(() => {
+    const a = (cont?.jours.slice(-7) ?? []).flatMap((j) => (j.accord === null ? [] : [j.accord]));
+    return a.length ? a.reduce((s, v) => s + v, 0) / a.length : null;
+  });
+  const jourCourt = (j: string) => new Date(`${j}T12:00`).toLocaleDateString("fr-FR", { weekday: "narrow" });
 
   // ---- journal : filtres, groupement par jour, page suivante
   const FILTRES = [["tout", "Tout"], ["alertes", "Alertes"], ["lien", "Liens"], ["mode", "Modes et réglages"], ["acces", "Accès"], ["systeme", "Système"]] as const;
@@ -165,6 +182,25 @@
           {:else}<span class="warn">écoute seule</span><small>OFV_ECRITURE=0</small>{/if}
         </span></div>
         <div class="kv"><span>État chaudière</span><span><span>{c.etat ?? "—"}</span><small>zone 1 : {c.modeZ1 ?? "—"}</small></span></div>
+      </div>
+
+      <div class="carte"><h3>Fin de l'écoute seule <span>critère P1</span></h3>
+        {#if cont && aujourdhui}
+          <div class="kv"><span>Jours d'affilée sans trou</span><span><span class="num" class:ok={cont.serie >= 7}>{cont.serie} / 7</span>
+            <small>aujourd'hui {aujourdhui.creneaux ? `${pct(aujourdhui.complets / aujourdhui.creneaux)} %` : "—"}</small></span></div>
+          <div class="jours">
+            {#each cont.jours as j}
+              <div class="j {etatJour(j)}" class:encours={j.enCours}
+                title="{j.jour} : {j.complets} / {j.creneaux} créneaux de 15 min{j.accord === null ? '' : `, accord ${pct(j.accord)} %`}">
+                <i></i><span>{jourCourt(j.jour)}</span><b class="num">{Number(j.jour.slice(8))}</b>
+              </div>
+            {/each}
+          </div>
+          <p class="note">Trou : un quart d'heure sans état de la chaudière (OFV muet plus de 15 min) ou avec une pièce muette.</p>
+          <div class="kv"><span>Accord demande / chauffe réelle</span><span><span class="num">{accord === null ? "—" : `${pct(accord)} %`}</span><small>7 derniers jours</small></span></div>
+        {:else}
+          <p class="vide">Lecture en cours…</p>
+        {/if}
       </div>
 
       <div class="carte"><h3>Frisquet Connect <span>CON-02</span></h3>
@@ -270,6 +306,13 @@
   .kv > span:last-child { text-align: right; display: flex; align-items: center; gap: 8px; justify-content: flex-end; }
   .kv small { color: var(--muted); font-size: 14px; }
   .kv .warn { color: var(--warn); } .kv .ok { color: var(--ok); }
+  .jours { display: grid; grid-template-columns: repeat(14, minmax(0, 1fr)); gap: 4px; padding: 10px 0 4px; border-top: 1px solid var(--line); }
+  .j { display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 12px; color: var(--muted); }
+  .j i { width: 100%; height: 10px; border-radius: 3px; background: var(--line); }
+  .j.ok i { background: var(--ok); } .j.trou i { background: var(--warn); }
+  .j.encours i { opacity: 0.55; }
+  .j b { font-size: 13px; font-weight: 500; color: var(--fg); }
+  .note { margin: 4px 0 10px; font-size: 13px; color: var(--muted); }
   .ecart { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; padding: 10px 0 12px; }
   .ecart div { background: var(--bg); border-radius: 12px; padding: 10px 12px; display: flex; flex-direction: column; gap: 6px; }
   .ecart span { font-size: 13px; color: var(--muted); }

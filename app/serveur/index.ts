@@ -64,7 +64,8 @@ setInterval(() => magasin.recalculer(), 15_000);   // pièces muettes, garde-fou
 // Historique : un lot par minute, calé sur la minute (DON-06), puis agrégation horaire et purge (DON-02).
 const echantillon = () => {
   try {
-    base.ecrire(Date.now(), echantillonner(magasin.instantane()));
+    const t = Date.now();
+    base.ecrire(t, echantillonner(magasin.instantane(), t));
     base.entretenir(Date.now());
   } catch (e) {
     console.error("[base]", e);
@@ -282,6 +283,7 @@ app.get<{ Querystring: Record<string, string> }>("/api/historique", async (req, 
 
 // Gaz par jour et par mois, en kWh (CON-03) : quelques centaines de lignes au plus, filtrées par l'interface.
 app.get("/api/gaz", async () => base.gaz());
+app.get("/api/continuite", async () => base.continuite(Date.now()));   // critère de fin de P1
 
 // Journal (DON-03), du plus récent au plus ancien : categorie=a,b gravite=alerte avant=<id> limite=200.
 app.get<{ Querystring: Record<string, string> }>("/api/journal", async (req) => {

@@ -4,11 +4,13 @@
 import fs from "node:fs";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
-import type { Categorie, ConsoGaz, Etat, Evenement, Gaz, Gravite, Historique, Point } from "../commun/types.ts";
+import type { Categorie, ConsoGaz, Continuite, Etat, Evenement, Gaz, Gravite, Historique, Point } from "../commun/types.ts";
 
 export const MIN = 60_000, HEURE = 3_600_000, JOUR = 86_400_000;
 export const RETENTION = { minute: 30 * JOUR, heure: 730 * JOUR, journal: 365 * JOUR };
 const SEAUX_MAX = 2_000;          // points par grandeur et par requête
+const OFV_PERIME = 15 * MIN;      // état chaudière sans nouvelle depuis plus longtemps : inconnu
+const CRENEAU = 15 * MIN;         // continuité (fin de P1) : créneaux de 15 min
 
 export interface Ligne { sujet: string; grandeur: string; valeur: number }
 
@@ -20,7 +22,8 @@ export function jourLocal(ts: number, jours = 0) {
 }
 
 // Ce qu'on garde chaque minute de l'état courant. Pièce muette → pas de point (trou dans la courbe).
-export function echantillonner(e: Etat): Ligne[] {
+// `maintenant` : heure de l'échantillon (l'heure de l'état ne bouge qu'à chaque changement).
+export function echantillonner(e: Etat, maintenant = e.heure): Ligne[] {
   const l: Ligne[] = [];
   const add = (sujet: string, grandeur: string, v: number | null | undefined) => {
     if (typeof v === "number" && Number.isFinite(v)) l.push({ sujet, grandeur, valeur: v });
@@ -42,8 +45,21 @@ export function echantillonner(e: Etat): Ligne[] {
   add("chaudiere", "depart", c.departZ1);                  // Connect (CON-03)
   add("chaudiere", "pression", c.pression);
   add("chaudiere", "exterieur", c.temperatureExterieure);   // sonde de la chaudière, si OFV la publie
+  // Chauffe réelle (critère de fin de P1) : état publié par OFV à chaque lecture Connect (~3 min). « Chauffage » (ou
+  // « Fonctionnement » sans Connect) = zone en chauffe ; « Chauffage ECS » (relance eau chaude) et « Veille » = 0 ;
+  // état inconnu ou périmé (> 15 min sans nouvelle) → pas de point, donc un trou.
+  const frais = (sujet: string) => {
+    const s = e.ofv.find((o) => o.sujet === sujet);
+    return !!s && s.maj !== null && maintenant - s.maj <= OFV_PERIME;
+  };
+  if (frais("chaudiere/etatChaudiere") && c.etat !== null && c.etat !== "Inconnu")
+    add("chaudiere", "chauffeReelle", c.etat === "Chauffage" || c.etat === "Fonctionnement" ? 1 : 0);
+  if (frais("chaudiere/puissanceInstantaneeChauffage")) add("chaudiere", "puissance", c.puissanceChauffage);   // kW
+  // Pièces retenues muettes (REG-05) : 0 = toutes à jour ; sans pièce retenue, pas de point.
+  const retenues = e.pieces.filter((p) => !p.exclue);
+  if (retenues.length) add("chaudiere", "muettes", retenues.filter((p) => p.muette).length);
   const m = e.meteo;                                         // Open-Meteo, tant qu'elle n'est pas périmée (EXT-02)
-  if (m.maj !== null && e.heure - m.maj <= HEURE) add("meteo", "exterieur", m.temperature);
+  if (m.maj !== null && maintenant - m.maj <= HEURE) add("meteo", "exterieur", m.temperature);
   return l;
 }
 
@@ -174,6 +190,39 @@ export class Base {
       jours: lignes.filter((l) => l.periode.length === 10).map(({ periode, ...v }) => ({ jour: periode, ...v })),
       mois: lignes.filter((l) => l.periode.length === 7).map(({ periode, ...v }) => ({ mois: periode, ...v })),
     };
+  }
+
+  // ---- continuité (critère de fin de P1 : 7 jours d'affilée sans trou, demande calculée et chauffe réelle comparables).
+  // Un créneau de 15 min est complet si, à au moins une minute, la chauffe réelle est connue et aucune pièce retenue n'est
+  // muette ; un jour est sans trou si tous ses créneaux écoulés le sont. Accord = part des minutes où la demande calculée
+  // (`chauffe`) et la chauffe réelle coïncident. `serie` : jours sans trou d'affilée jusqu'à hier.
+  continuite(maintenant: number, jours = 14): Continuite {
+    const minuit = (k: number) => { const d = new Date(maintenant); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() + k); return d.getTime(); };
+    const debut = minuit(-(jours - 1));
+    const lignes = this.db.prepare(`SELECT ts,
+        max(CASE WHEN grandeur = 'chauffe' THEN valeur END) AS dem,
+        max(CASE WHEN grandeur = 'chauffeReelle' THEN valeur END) AS reel,
+        max(CASE WHEN grandeur = 'muettes' THEN valeur END) AS mu
+      FROM minute WHERE sujet = 'chaudiere' AND grandeur IN ('chauffe', 'chauffeReelle', 'muettes') AND ts >= ? AND ts < ?
+      GROUP BY ts`).all(debut, maintenant) as { ts: number; dem: number | null; reel: number | null; mu: number | null }[];
+    const complets = new Set<number>(), accord = new Map<number, [number, number]>();   // jour (minuit) → [minutes égales, minutes comparées]
+    for (const l of lignes) {
+      if (l.reel !== null && l.mu === 0) complets.add(Math.floor(l.ts / CRENEAU));
+      if (l.reel !== null && l.dem !== null) {
+        const j = new Date(l.ts).setHours(0, 0, 0, 0), a = accord.get(j) ?? [0, 0];
+        a[0] += l.dem === l.reel ? 1 : 0; a[1]++; accord.set(j, a);
+      }
+    }
+    const r: Continuite = { jours: [], serie: 0 };
+    for (let k = -(jours - 1); k <= 0; k++) {
+      const d = minuit(k), f = Math.min(minuit(k + 1), maintenant);
+      let n = 0, ok = 0;
+      for (let c = Math.ceil(d / CRENEAU); (c + 1) * CRENEAU <= f; c++) { n++; if (complets.has(c)) ok++; }
+      const a = accord.get(d);
+      r.jours.push({ jour: jourLocal(d), creneaux: n, complets: ok, accord: a ? a[0] / a[1] : null, enCours: k === 0 });
+    }
+    for (let i = r.jours.length - 2; i >= 0 && r.jours[i].creneaux > 0 && r.jours[i].complets === r.jours[i].creneaux; i--) r.serie++;
+    return r;
   }
 
   // ---- journal (DON-03) : écrit tout de suite, les événements sont rares.

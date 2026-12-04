@@ -29,7 +29,7 @@
   let finFenetre = $derived(Math.ceil(maintenant / P.pas) * P.pas - decal * P.duree);
   let fenetre = $derived({ debut: finFenetre - P.duree, fin: finFenetre });
 
-  // ---- lecture : sujet choisi + demande de chauffe (chaudière) sur la même fenêtre
+  // ---- lecture : sujet choisi + demande de chauffe et chauffe réelle (chaudière) sur la même fenêtre
   let lu = $state<{ s: Historique | null; ch: Historique | null } | null>(null);
   $effect(() => {
     const fin = finFenetre, pas = P.pas, debut = fin - P.duree, s = sujet;
@@ -54,6 +54,7 @@
       val: ranger(estExt ? g.exterieur : estChaud ? g.ambiance : g.temperature, debut, pas, n),
       cons: estExt ? Array(n).fill(null) : ranger(g.consigne, debut, pas, n),
       ch: estExt ? Array(n).fill(null) : ranger(lu?.ch?.series.chauffe, debut, pas, n),
+      re: estExt ? Array(n).fill(null) : ranger(lu?.ch?.series.chauffeReelle, debut, pas, n),   // état OFV (fin de P1)
       dep: estChaud ? ranger(g.depart, debut, pas, n) : Array(n).fill(null),
     };
   });
@@ -91,16 +92,19 @@
     const bas = [...seg].reverse().map(([i]) => `L${x(i).toFixed(1)} ${y(d.val[i]![2]).toFixed(1)}`).join(" ");
     return `${haut} ${bas} Z`;
   }).join(" ") : "");
-  let bandes = $derived.by(() => {
+  // bandes de chauffe : seau en chauffe plus de la moitié du temps
+  const enBandes = (serie: (Point | null)[]) => {
     const r: [number, number][] = [];
     let deb: number | null = null;
-    d.ch.forEach((p, i) => {
+    serie.forEach((p, i) => {
       const on = !!p && p[1] >= 0.5;
       if (on && deb === null) deb = i;
       if ((!on || i === d.n - 1) && deb !== null) { r.push([x(deb), Math.max(x(i) - x(deb), 2)]); deb = null; }
     });
     return r;
-  });
+  };
+  let bandes = $derived(enBandes(d.ch)), bandesReelles = $derived(enBandes(d.re));
+  let aReelle = $derived(d.re.some(Boolean));
   let aDepart = $derived(d.dep.some(Boolean));
   let vide = $derived(!d.val.some(Boolean));
 
@@ -136,14 +140,18 @@
     const v = d.val.filter((p): p is Point => !!p);
     if (!v.length) return [];
     const m = fr(moy(v.map((p) => p[1]))), mn = fr(Math.min(...v.map((p) => p[2]))), mx = fr(Math.max(...v.map((p) => p[3])));
-    const ch = d.ch.filter((p): p is Point => !!p), chMin = ch.reduce((a, p) => a + p[1], 0) * (d.pas / MIN), hh = Math.floor(chMin / 60);
-    const chauffe: [string, string, string] = ["Chauffe", hh >= 48 ? String(Math.round(hh / 24)) : `${hh} h ${String(Math.round(chMin % 60)).padStart(2, "0")}`, hh >= 48 ? "jours" : ""];
+    // durée de chauffe : moyenne 0/1 des seaux mesurés × durée du seau
+    const duree = (k: string, s: (Point | null)[]): [string, string, string] => {
+      const mn = s.reduce((a, p) => a + (p ? p[1] : 0), 0) * (d.pas / MIN), hh = Math.floor(mn / 60);
+      return [k, !s.some(Boolean) ? "—" : hh >= 48 ? String(Math.round(hh / 24)) : `${hh} h ${String(Math.round(mn % 60)).padStart(2, "0")}`, hh >= 48 ? "jours" : ""];
+    };
+    const chauffe = duree("Chauffe", d.ch);
     if (estExt) return [["Moyenne", m, "°C"], ["Min", mn, "°C"], ["Max", mx, "°C"],
       ["Degrés-jours", String(Math.round(v.reduce((a, p) => a + Math.max(18 - p[1], 0), 0) * d.pas / JOUR)), "DJU"]];
     if (estChaud) {
       const dep = d.dep.filter((p): p is Point => !!p);
-      return [["Ambiance moy.", m, "°C"], ["Départ max", dep.length ? String(Math.round(Math.max(...dep.map((p) => p[3])))) : "—", "°C"], chauffe,
-        ["Part du temps", ch.length ? String(Math.round((chMin / (ch.length * d.pas / MIN)) * 100)) : "—", "%"]];
+      return [["Ambiance moy.", m, "°C"], ["Départ max", dep.length ? String(Math.round(Math.max(...dep.map((p) => p[3])))) : "—", "°C"],
+        duree("Chauffe demandée", d.ch), duree("Chauffe réelle", d.re)];
     }
     return [["Moyenne", m, "°C"], ["Min", mn, "°C"], ["Max", mx, "°C"], chauffe];
   });
@@ -229,6 +237,7 @@
           {/if}
           {#each reperesX as r}<text x={r.x} y={H - 8} fill="var(--muted)" font-size="12" text-anchor={r.ancre}>{r.txt}</text>{/each}
           {#each bandes as [bx, bl]}<rect x={bx} y={BAS - 4} width={bl} height="6" rx="3" fill="var(--heat)" />{/each}
+          {#each bandesReelles as [bx, bl]}<rect x={bx + 0.75} y={BAS - 13.25} width={Math.max(bl - 1.5, 1)} height="5.5" rx="2.75" fill="none" stroke="var(--heat)" stroke-width="1.5" />{/each}
           {#if enveloppe}<path d={zoneEnveloppe} fill={estExt ? "rgba(159,176,191,.16)" : "rgba(231,238,243,.10)"} />{/if}
           {#if !estExt}<path d={chemin(d.cons, y)} stroke="var(--set)" stroke-width="2" fill="none" stroke-dasharray={enveloppe ? "none" : "6 5"} opacity={enveloppe ? 0.7 : 1} />{/if}
           {#if estChaud && aDepart}<path d={chemin(d.dep, yd)} stroke="var(--heat)" stroke-width="1.8" fill="none" opacity="0.9" />{/if}
@@ -247,6 +256,7 @@
         {#if !estExt}<span><i style="background:var(--set)"></i>consigne{estChaud ? "" : " tado"}</span>{/if}
         {#if estChaud && aDepart}<span><i style="background:var(--heat);height:2px"></i>départ chauffage</span>{/if}
         {#if !estExt}<span><i style="background:var(--heat);height:6px"></i>demande de chauffe</span>{/if}
+        {#if !estExt && aReelle}<span><i style="border:1.5px solid var(--heat);height:7px;box-sizing:border-box;background:none;border-radius:3.5px"></i>chauffe réelle</span>{/if}
       </div>
       <div class="stats">
         {#each stats as [k, v, u]}<div><span>{k}</span><b class="num">{v}<small>{u}</small></b></div>{/each}

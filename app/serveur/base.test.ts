@@ -120,3 +120,48 @@ test("CON-03 : jour local de la veille, juste au passage à l'heure d'été", ()
     if (avant === undefined) delete process.env.TZ; else process.env.TZ = avant;
   }
 });
+
+test("Fin de P1 : chauffe réelle d'après l'état OFV frais, puissance, pièces muettes", () => {
+  let t = H;
+  const m = new Magasin({ liens: { mqtt: true, pieces: "simulation", chaudiere: "mqtt", ecritureOfv: false }, persiste: { reglages: REGLAGES_DEFAUT, mode: "auto" }, horloge: () => t });
+  m.majPiece({ id: "a", nom: "A", temperature: 18, consigne: 20, humidite: null, maj: H });
+  const val = (g: string) => echantillonner(m.instantane(), t).find((x) => x.sujet === "chaudiere" && x.grandeur === g)?.valeur;
+  assert.equal(val("chauffeReelle"), undefined);                 // jamais reçu
+  assert.equal(val("muettes"), 0);
+  m.majSujetOfv("chaudiere/etatChaudiere", "Chauffage"); m.majChaudiere({ etat: "Chauffage" });
+  m.majSujetOfv("chaudiere/puissanceInstantaneeChauffage", "1.00"); m.majChaudiere({ puissanceChauffage: 1 });
+  assert.equal(val("chauffeReelle"), 1);
+  assert.equal(val("puissance"), 1);
+  m.majSujetOfv("chaudiere/etatChaudiere", "Chauffage ECS"); m.majChaudiere({ etat: "Chauffage ECS" });
+  assert.equal(val("chauffeReelle"), 0);                         // relance eau chaude : pas de chauffe de la zone
+  m.majChaudiere({ etat: "Inconnu" });
+  assert.equal(val("chauffeReelle"), undefined);
+  m.majChaudiere({ etat: "Veille" });
+  assert.equal(val("chauffeReelle"), 0);
+  t = H + 16 * MIN;                                               // OFV muet depuis plus de 15 min : état périmé
+  assert.equal(val("chauffeReelle"), undefined);
+  assert.equal(val("puissance"), undefined);
+});
+
+test("Fin de P1 : continuité par jour local, créneaux de 15 min, accord et série", () => {
+  const b = new Base(":memory:");
+  const minuit = (k: number) => { const d = new Date(2026, 11, 10); d.setDate(d.getDate() + k); return d.getTime(); };
+  const maintenant = minuit(0) + 10 * HEURE + 7 * MIN;           // 10 h 07, jour J
+  const minute = (ts: number, dem: number, reel: number | null, mu = 0) => b.ecrire(ts, [
+    { sujet: "chaudiere", grandeur: "chauffe", valeur: dem }, { sujet: "chaudiere", grandeur: "muettes", valeur: mu },
+    ...(reel === null ? [] : [{ sujet: "chaudiere", grandeur: "chauffeReelle", valeur: reel }])]);
+  // J-3 et J-2 complets (une minute par créneau suffit), J-1 avec un créneau à pièce muette, J jusqu'à 10 h 07
+  for (const k of [-3, -2, -1]) for (let c = 0; c < 96; c++) minute(minuit(k) + c * 15 * MIN, c % 4 ? 1 : 0, 1, k === -1 && c === 40 ? 1 : 0);
+  for (let ts = minuit(0); ts < maintenant; ts += MIN) minute(ts, 1, ts < minuit(0) + HEURE ? 0 : 1);
+  const r = b.continuite(maintenant, 5);
+  assert.deepEqual(r.jours.map((j) => j.jour), [-4, -3, -2, -1, 0].map((k) => jourLocal(minuit(k))));
+  const [j4, j3, j2, j1, j0] = r.jours;
+  assert.deepEqual([j4.creneaux, j4.complets, j4.accord], [96, 0, null]);
+  assert.deepEqual([j3.complets, j3.accord, j2.complets], [96, 0.75, 96]);
+  assert.deepEqual([j1.creneaux, j1.complets], [96, 95]);
+  assert.deepEqual([j0.creneaux, j0.complets, j0.enCours], [40, 40, true]);   // 10 h 00 → 10 h 15 pas encore écoulé
+  assert.equal(Math.round(j0.accord! * 1000) / 1000, Math.round((547 / 607) * 1000) / 1000);
+  assert.equal(r.serie, 0);                                       // hier a un trou
+  assert.equal(b.continuite(minuit(-1) + 5 * MIN, 5).serie, 2);   // vu depuis J-1 au matin : J-3 et J-2
+  b.fermer();
+});

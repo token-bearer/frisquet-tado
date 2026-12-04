@@ -92,6 +92,11 @@ export interface Chaudiere {
 export interface ConsoGaz { chauffage: number | null; ecs: number | null }
 export interface Gaz { jours: ({ jour: string } & ConsoGaz)[]; mois: ({ mois: string } & ConsoGaz)[] }
 
+// Critère de fin de P1 (7 jours d'affilée sans trou) : par jour local, créneaux de 15 min écoulés et complets (chauffe
+// réelle connue, aucune pièce muette), accord entre demande calculée et chauffe réelle (0 à 1, null sans comparaison).
+export interface JourContinuite { jour: string; creneaux: number; complets: number; accord: number | null; enCours: boolean }
+export interface Continuite { jours: JourContinuite[]; serie: number }
+
 export interface Etat {
   heure: number;
   mode: Mode;
