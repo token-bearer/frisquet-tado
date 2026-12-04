@@ -11,6 +11,7 @@ import { Magasin, type Evenement } from "./magasin.ts";
 import { BORNES, charger, enregistrer, REGLAGES_DEFAUT } from "./reglages.ts";
 import { Base, echantillonner, MIN } from "./base.ts";
 import { creerSysteme } from "./systeme.ts";
+import { creerEcran } from "./ecran.ts";
 import { Sauvegarde } from "./sauvegarde.ts";
 import { Acces, codeValide, ecrireCookie, lireCookie } from "./acces.ts";
 import type { FastifyReply, FastifyRequest } from "fastify";
@@ -114,6 +115,17 @@ app.post<{ Body: { code: string } }>("/api/acces/code", async (req, rep) => {
 });
 
 app.get("/api/etat", async () => magasin.instantane());
+
+// Rétroéclairage (IHM-06) : piloté par la veille de l'écran du coffret seulement ; rallumé à chaque démarrage pour ne
+// jamais laisser un écran noir après un redémarrage survenu pendant la veille.
+const ecran = creerEcran();
+{ const err = ecran.regler(true); if (err) magasin.noter({ categorie: "systeme", gravite: "warn", titre: "Écran du coffret", detail: err }); }
+app.post<{ Body: { allume: boolean } }>("/api/ecran", async (req, rep) => {
+  if (!estLocal(req.ip)) return rep.code(403).send({ erreur: "réservé à l'écran du coffret" });
+  if (typeof req.body?.allume !== "boolean") return rep.code(400).send({ erreur: "allume (booléen) attendu" });
+  const erreur = ecran.regler(req.body.allume);
+  return erreur ? rep.code(500).send({ erreur }) : { allume: ecran.allume, disponible: ecran.disponible };
+});
 const systeme = creerSysteme(config.racine, config.donnees);
 
 // ---- Sauvegarde (EXP-06) : code demandé à chaque fois, même depuis l'écran du coffret (clés Matter dans l'archive)

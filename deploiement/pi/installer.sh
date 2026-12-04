@@ -48,6 +48,13 @@ cd "$APP"
 en_pi npm ci --no-audit --no-fund
 en_pi npm run build
 
+echo "== Rétroéclairage pilotable par l'application (veille, IHM-06) : groupe video, dont pi fait partie"
+cat > /etc/udev/rules.d/90-frisquet-retroeclairage.rules <<'REGLE'
+SUBSYSTEM=="backlight", RUN+="/bin/chgrp video /sys%p/bl_power /sys%p/brightness", RUN+="/bin/chmod g+w /sys%p/bl_power /sys%p/brightness"
+REGLE
+udevadm control --reload
+udevadm trigger --subsystem-match=backlight
+
 echo "== Service systemd"
 install -m 0644 "$ICI/frisquet.service" /etc/systemd/system/frisquet.service
 systemctl daemon-reload

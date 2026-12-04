@@ -6,7 +6,7 @@ Procédure validée le 2026-12-03 : Pi 5 2 Go, Raspberry Pi OS Trixie 64 bits (b
 | Fichier | Rôle |
 |---|---|
 | `installer.sh` | sur le Pi, en `sudo` : Node 24, mosquitto, chromium, broker, `.env`, dépendances, service, kiosk, tactile |
-| `deployer.sh` | depuis le Mac : copie le code suivi par git, `npm ci`, compilation, relance du service (sans `sudo`) |
+| `deployer.sh` | depuis le Mac : copie le code du dépôt (hors fichiers ignorés), `npm ci`, compilation, relance du service (sans `sudo`) |
 | `frisquet.service` | service systemd (utilisateur `pi`, relance automatique) |
 | `mosquitto.conf` | broker local, ouvert au réseau avec mot de passe |
 | `kiosk.sh` | attend le serveur puis ouvre Chromium en plein écran sur `http://localhost:8080/?coffret` |
@@ -73,4 +73,4 @@ deploiement/pi/deployer.sh            # SSH_OPTS=-6 pour forcer l'IPv6 ; PI=pi@<
 - **Journal** : l'URL MQTT est affichée sans son mot de passe.
 - **SSH depuis le Terminal du Mac** : l'IPv4 a parfois expiré alors que le ping passait (filtre réseau côté Mac
   soupçonné) ; `-6` contourne.
-- **Rétroéclairage** : `/sys/class/backlight/panel_backlight@1` ; la veille de l'interface ne l'éteint pas encore.
+- **Rétroéclairage** : coupé en veille par l'application (`bl_power` de `/sys/class/backlight/*`, route `/api/ecran` réservée à localhost) ; écriture permise au groupe `video` par la règle udev de l'installeur.

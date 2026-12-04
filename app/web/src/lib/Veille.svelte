@@ -2,8 +2,12 @@
   // Veille et alerte de l'écran du coffret (PG-05, IHM-06, IHM-06b ; maquette specifications/maquettes/etats.html).
   // Sans toucher pendant le délai réglé : voile noir atténué 15 s avant (proposition), puis plein. Le tap de réveil est
   // absorbé (aucun bouton dessous n'est actionné). Sur alerte (garde-fou, lien chaudière perdu) : écran rallumé et voile
-  // qui pulse (≈ 3,2 s) jusqu'à un tap ou la fin de l'alerte. Le rétroéclairage réel du Pi sera piloté au lot 6.
+  // qui pulse (≈ 3,2 s) jusqu'à un tap ou la fin de l'alerte. Voile plein = rétroéclairage du Pi coupé (/api/ecran) ;
+  // le tactile reste actif, le tap sur le voile le rallume.
   let { veilleMin, alerte }: { veilleMin: number; alerte: boolean } = $props();
+
+  const retroeclairage = (allume: boolean) =>
+    fetch("/api/ecran", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ allume }) }).catch(() => {});
 
   const PREAVIS_MS = 15_000;
   // dérivé : ne change que si la valeur change (l'état reçu du serveur toutes les quelques secondes ne relance rien)
@@ -32,6 +36,13 @@
       window.removeEventListener("pointerdown", activite, true);
       window.removeEventListener("keydown", activite, true);
     };
+  });
+
+  // rétroéclairage coupé seulement en veille pleine ; rallumé dès qu'on en sort (tap ou alerte)
+  let coupe = false;
+  $effect(() => {
+    const doitCouper = etat === "eteint";
+    if (doitCouper !== coupe) { coupe = doitCouper; retroeclairage(!doitCouper); }
   });
 
   // début d'alerte : réveil et pulsation ; fin d'alerte : retour à la normale
