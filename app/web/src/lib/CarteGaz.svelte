@@ -8,7 +8,7 @@
   import { fr } from "./format.ts";
 
   type Periode = "24h" | "7j" | "30j" | "12m" | "2a";
-  let { periode, decal, maintenant, connect }: { periode: Periode; decal: number; maintenant: number; connect: boolean } = $props();
+  let { periode, decal, maintenant, connect, hier }: { periode: Periode; decal: number; maintenant: number; connect: boolean; hier: ConsoGaz } = $props();
 
   const JOUR = 86_400_000;
   const p2 = (v: number) => String(v).padStart(2, "0");
@@ -125,6 +125,21 @@
     ];
   });
 
+  // ---- résumé (24 h, ou jours pas encore mesurés) : hier, mois en cours, même mois l'an dernier
+  const totalDe = (g?: ConsoGaz | null) => (g && (g.chauffage !== null || g.ecs !== null) ? (g.chauffage ?? 0) + (g.ecs ?? 0) : null);
+  const detail = (g?: ConsoGaz | null) => (g && totalDe(g) !== null ? `chauffage ${g.chauffage ?? "—"} · ECS ${g.ecs ?? "—"}` : "");
+  let resume = $derived.by(() => {
+    const ici = new Date(maintenant), a = ici.getFullYear(), m = ici.getMonth() + 1;
+    const mois = new Map(gaz?.mois.map((g) => [g.mois, g]));
+    const nom = fd(new Date(a, m - 1, 1).getTime(), { month: "long" });
+    return [
+      { k: "Hier", g: hier, sous: detail(hier) },
+      { k: `${nom} (en cours)`, g: mois.get(`${a}-${p2(m)}`), sous: detail(mois.get(`${a}-${p2(m)}`)) },
+      { k: `${nom} ${a - 1}`, g: mois.get(`${a - 1}-${p2(m)}`), sous: detail(mois.get(`${a - 1}-${p2(m)}`)) },
+    ].map((r) => ({ ...r, v: totalDe(r.g) }));
+  });
+  let enResume = $derived(periode === "24h" || (!parMois && !avecDonnees.length));
+
   // ---- lecture au doigt
   let choisie = $state<number | null>(null);
   $effect(() => { void periode; void decal; choisie = null; });
@@ -146,13 +161,17 @@
 
 <section class="carte">
   <header><h2>Gaz</h2>
-    <span class="info">{#if periode === "24h" || !avecDonnees.length}{connect ? "estimation de la chaudière" : "Frisquet Connect inactif"}
+    <span class="info">{#if enResume || !avecDonnees.length}{connect ? "estimation de la chaudière" : "Frisquet Connect inactif"}
       {:else}<b class="num">{kwh(total)} kWh</b> · estimation de la chaudière{/if}</span>
   </header>
   {#if !connect && !gaz?.jours.length && !gaz?.mois.length}
     <p class="inactif">Consommation de gaz : disponible avec l'émulation Frisquet Connect.</p>
-  {:else if periode === "24h"}
-    <p class="inactif">La chaudière ne donne que des totaux par jour : choisir 7 j, 30 j, 12 mois ou 2 ans.</p>
+  {:else if enResume}
+    <div class="stats resume">
+      {#each resume as r}<div><span>{r.k}</span><b class="num">{r.v === null ? "—" : kwh(r.v)}<small>kWh</small></b>{#if r.sous}<em>{r.sous}</em>{/if}</div>{/each}
+    </div>
+    <p class="inactif">{periode === "24h" ? "Pas de détail par heure : la chaudière ne donne que des totaux par jour et par mois. Barres en 7 j, 30 j, 12 mois et 2 ans."
+      : "Barres par jour dès le premier jour mesuré : une par nuit, d'après la consommation de la veille donnée par la chaudière. Mois en 12 mois et 2 ans."}</p>
   {:else}
     <div class="graphe" bind:this={graphe} onpointerdown={(ev) => { graphe!.setPointerCapture(ev.pointerId); lire(ev); }}
       onpointermove={(ev) => { if (ev.buttons) lire(ev); }} role="presentation">
@@ -214,5 +233,8 @@
   .stats b small { font-size: 13px; color: var(--muted); font-weight: 400; margin-left: 2px; }
   .stats b.hausse { color: var(--warn); }
   .stats b.baisse { color: var(--ok); }
+  .stats.resume { grid-template-columns: repeat(3, 1fr); }
+  .resume div { min-width: 0; }
+  .resume em { font-style: normal; font-size: 12px; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .inactif { margin: 0; font-size: 14px; color: var(--dim); line-height: 1.45; }
 </style>

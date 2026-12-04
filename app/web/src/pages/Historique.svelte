@@ -253,7 +253,8 @@
       </div>
     </section>
 
-    <CarteGaz {periode} {decal} {maintenant} connect={e.chaudiere.gazHierChauffage !== null || e.chaudiere.temperatureECS !== null} />
+    <CarteGaz {periode} {decal} {maintenant} connect={e.chaudiere.gazHierChauffage !== null || e.chaudiere.temperatureECS !== null}
+      hier={{ chauffage: e.chaudiere.gazHierChauffage, ecs: e.chaudiere.gazHierECS }} />
   </div>
 
   <div class="sujets">
