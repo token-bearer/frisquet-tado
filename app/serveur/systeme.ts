@@ -42,6 +42,35 @@ function lireSupport() {
   }
 }
 
+const lancer = (cmd: string, args: string[]) =>
+  execFileSync(cmd, args, { encoding: "utf8", timeout: 2_000, stdio: ["ignore", "pipe", "ignore"] });
+
+// Réseau (CFG-04) : interface de la route par défaut, DHCP si la route vient du DHCP ; null hors Linux.
+function lireReseau(): Systeme["reseau"] {
+  try {
+    const route = JSON.parse(lancer("ip", ["-j", "-4", "route", "show", "default"]))[0];
+    if (!route) return null;
+    const ipv4 = os.networkInterfaces()[route.dev]?.find((a) => a.family === "IPv4");
+    const dns = fs.readFileSync("/etc/resolv.conf", "utf8").split("\n").flatMap((l) => /^nameserver\s+(\S+)/.exec(l)?.[1] ?? []);
+    return { interface: route.dev, dhcp: route.protocol === "dhcp", adresse: ipv4?.address ?? null, masque: ipv4?.netmask ?? null,
+      passerelle: route.gateway, mac: ipv4?.mac ?? null, dns };
+  } catch {
+    return null;
+  }
+}
+
+// Heure (CFG-04) : synchronisation par systemd-timesyncd ; null hors Linux.
+function lireNtp(): Systeme["ntp"] {
+  try {
+    const synchronise = lancer("timedatectl", ["show", "-p", "NTPSynchronized", "--value"]).trim() === "yes";
+    let serveur: string | null = null;
+    try { serveur = lancer("timedatectl", ["show-timesync", "-p", "ServerName", "--value"]).trim() || null; } catch { /* timesyncd absent */ }
+    return { synchronise, serveur };
+  } catch {
+    return null;
+  }
+}
+
 export function creerSysteme(racine: string, donnees: string) {
   const version: string = JSON.parse(fs.readFileSync(path.join(racine, "package.json"), "utf8")).version ?? "?";
   const git = lireGit(racine);
@@ -64,6 +93,8 @@ export function creerSysteme(racine: string, donnees: string) {
       hote: os.hostname(),
       adresses: Object.values(os.networkInterfaces()).flat().filter((a) => a && a.family === "IPv4" && !a.internal).map((a) => a!.address),
       fuseau: Intl.DateTimeFormat().resolvedOptions().timeZone,
+      reseau: lireReseau(),
+      ntp: lireNtp(),
     };
   };
 }

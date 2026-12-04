@@ -51,7 +51,8 @@ node lire_thermostat.mjs lister | suivre
 ofv/maj_ofv.sh && cd ofv/OpenFrisquetVisio && pio run -e heltec_v3_usb -t upload
 ```
 
-Aperçu dans le navigateur intégré : `.claude/launch.json` (`app-dev` sur 5173, `app` sur 8080).
+Aperçu dans le navigateur intégré : `.claude/launch.json` (`app-dev` sur 5173, `app` sur 8080, `pi-tunnel` = interface
+du Pi après `ssh -6 … -L 18080:localhost:8080 -N pi@frisquet.local`, vue comme l'écran du coffret : pas de code demandé).
 
 ## État et suite
 
@@ -87,8 +88,8 @@ Aperçu dans le navigateur intégré : `.claude/launch.json` (`app-dev` sur 5173
     systemd, kiosk Chromium `?coffret`, tactile natif, veille qui coupe le rétroéclairage (`serveur/ecran.ts`, `/api/ecran` local) ; les 5 tado sont lus par le Pi (seul contrôleur Matter actif, ne plus
     lancer `app-dev-matter` sur le Mac). ✅ Stockage simplifié : NVMe seul, microSD de secours, DON-09 et 10 abandonnés ;
     ✅ sauvegarde sur clé USB depuis le coffret (`serveur/usb.ts`, CFG-07) : montage udisks le temps de l'opération
-    (règle polkit), montage automatique du panneau désactivé. Reste : réglages réseau et heure dans l'interface, capteur
-    de présence (CFG-02b).
+    (règle polkit), montage automatique du panneau désactivé ; ✅ réseau et heure en lecture seule (CFG-04 simplifié, réservation DHCP sur
+    la box). Reste : capteur de présence (CFG-02b).
     ✅ OFV raccordé au broker du Pi (compte `ofv`, ACL : l'app en lecture seule, voir docs/ofv.md) : ambiance et consigne Z1 reçues.
 - À faire **P2 (émission, sur demande explicite)** : envoi ambiance / consigne / mode confort permanent (REG-07, OFV-03),
   republication 5 min (OFV-05), correctif OFV de repli après 30 min sans message (GF-04, OFV-06), procédure de secours (EXP-07), Frisquet Connect émulé (CON-01 à 03).

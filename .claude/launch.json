@@ -34,6 +34,11 @@
         "start"
       ],
       "port": 8080
+    },
+    {
+      "name": "pi-tunnel",
+      "url": "http://localhost:18080",
+      "port": 18080
     }
   ]
 }

@@ -131,6 +131,10 @@ export interface Systeme {
   hote: string;
   adresses: string[];              // IPv4 du coffret
   fuseau: string;                  // fuseau horaire du processus (Europe/Paris)
+  // CFG-04, lecture seule (Linux ; null ailleurs) : interface de la route par défaut et heure système
+  reseau: { interface: string; dhcp: boolean; adresse: string | null; masque: string | null; passerelle: string;
+    mac: string | null; dns: string[] } | null;
+  ntp: { synchronise: boolean; serveur: string | null } | null;
 }
 
 type Numerique = "consigneRepli" | "horsGel" | "boostMin" | "muetteMin" | "deficitMin" | "deficitMax" | "veilleMin";

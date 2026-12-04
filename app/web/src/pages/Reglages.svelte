@@ -1,7 +1,7 @@
 <script lang="ts">
   // Page Réglages (PG-03, CFG-01 à 09, maquette specifications/maquettes/reglages.html) : liste des rubriques en trois
-  // groupes ; chaque changement est appliqué tout de suite (PATCH /api/reglages). Réseau et capteur de présence : lecture
-  // seule en attendant ; sauvegarde par clé USB sur l'écran du coffret (?coffret), par fichier depuis le réseau.
+  // groupes ; chaque changement est appliqué tout de suite (PATCH /api/reglages). Réseau (CFG-04) et capteur de présence : lecture
+  // seule ; sauvegarde par clé USB sur l'écran du coffret (?coffret), par fichier depuis le réseau.
   import { BORNES, type Etat, type PieceAffichee, type Reglages, type Systeme } from "../../../commun/types.ts";
   import {
     appairer, appliquerImport, attendreRedemarrage, changerCode, envoyerArchive, exclurePiece, exporterSauvegarde, exporterSurCle,
@@ -293,10 +293,6 @@
   </div>
 {/snippet}
 
-{#snippet plusTard(lot: string, txt: string)}
-  <div class="encart">{txt} <b>Prévu au {lot}.</b></div>
-{/snippet}
-
 <div class="page" class:paysage>
   {#if paysage || rubrique === "liste"}
   <div class="col-liste">
@@ -437,14 +433,26 @@
     {@render entete("Réseau", "CFG-04")}
     <div class="defile">
       <div class="carte"><h3>Adresse du coffret</h3>
-        <div class="ligne">{@render ligne("Adresse", "")}<span class="val num">{sys?.adresses.join(" · ") || "—"}</span></div>
-        <div class="ligne">{@render ligne("Nom d'hôte", "")}<span class="val">{sys?.hote ?? "—"}</span></div>
+        {#if sys?.reseau}
+          {@const r = sys.reseau}
+          <div class="ligne">{@render ligne("Adresse", `${r.interface === "eth0" ? "Ethernet" : r.interface} · ${r.dhcp ? "DHCP" : "fixe"}`)}<span class="val num">{r.adresse ?? "—"}</span></div>
+          <div class="ligne">{@render ligne("Masque", "")}<span class="val num">{r.masque ?? "—"}</span></div>
+          <div class="ligne">{@render ligne("Passerelle", "")}<span class="val num">{r.passerelle}</span></div>
+          <div class="ligne">{@render ligne("DNS", "")}<span class="val num">{r.dns.join(" · ") || "—"}</span></div>
+          <div class="ligne">{@render ligne("Adresse MAC", "pour la réservation sur la box")}<span class="val num">{r.mac ?? "—"}</span></div>
+        {:else}
+          <div class="ligne">{@render ligne("Adresse", "")}<span class="val num">{sys?.adresses.join(" · ") || "—"}</span></div>
+        {/if}
+        <div class="ligne">{@render ligne("Nom d'hôte", "")}<span class="val">{sys ? sys.hote.replace(/(\.local)?$/, ".local") : "—"}</span></div>
       </div>
       <div class="carte"><h3>Heure</h3>
         <div class="ligne">{@render ligne("Heure du coffret", new Date(maintenant).toLocaleDateString("fr-FR", { weekday: "short", day: "numeric", month: "short" }))}<span class="val num">{new Date(maintenant).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })}</span></div>
         <div class="ligne">{@render ligne("Fuseau horaire", "heure d'été automatique")}<span class="val">{sys?.fuseau ?? "—"}</span></div>
+        <div class="ligne">{@render ligne("Synchronisation", sys?.ntp?.serveur ?? "")}
+          {#if sys?.ntp}<span class="val"><span class="point" class:warn={!sys.ntp.synchronise}></span>{sys.ntp.synchronise ? "à l'heure" : "non synchronisée"}</span>
+          {:else}<span class="val mute">—</span>{/if}</div>
       </div>
-      {@render plusTard("lot 6", "Changer l'adresse (DHCP ou IP fixe, retour automatique sans confirmation sous 2 min), le nom d'hôte, le fuseau et le serveur NTP se fera ici une fois l'app installée sur le Pi.")}
+      <p class="aide">Lecture seule. Pour une adresse qui ne change pas, faire une <b>réservation DHCP</b> sur la box avec l'adresse MAC ci-dessus ; <b>{(sys?.hote ?? "frisquet").replace(/(\.local)?$/, ".local")}</b> reste joignable dans tous les cas. Heure par NTP quand Internet est là ; la chaudière garde sa propre horloge (EXP-02).</p>
     </div>
 
   {:else if vue === "stockage"}
