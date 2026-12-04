@@ -4,13 +4,20 @@
 import fs from "node:fs";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
-import type { Categorie, Etat, Evenement, Gravite, Historique, Point } from "../commun/types.ts";
+import type { Categorie, ConsoGaz, Etat, Evenement, Gaz, Gravite, Historique, Point } from "../commun/types.ts";
 
 export const MIN = 60_000, HEURE = 3_600_000, JOUR = 86_400_000;
 export const RETENTION = { minute: 30 * JOUR, heure: 730 * JOUR, journal: 365 * JOUR };
 const SEAUX_MAX = 2_000;          // points par grandeur et par requête
 
 export interface Ligne { sujet: string; grandeur: string; valeur: number }
+
+// Jour civil local (« AAAA-MM-JJ ») décalé de `jours` : calcul sur le calendrier, juste aux changements d'heure.
+export function jourLocal(ts: number, jours = 0) {
+  const d = new Date(ts);
+  d.setDate(d.getDate() + jours);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
 
 // Ce qu'on garde chaque minute de l'état courant. Pièce muette → pas de point (trou dans la courbe).
 export function echantillonner(e: Etat): Ligne[] {
@@ -61,6 +68,7 @@ export class Base {
         titre TEXT NOT NULL, detail TEXT, origine TEXT);
       CREATE INDEX IF NOT EXISTS journal_heure ON journal (heure);
       CREATE TABLE IF NOT EXISTS meta (cle TEXT PRIMARY KEY, valeur TEXT NOT NULL);
+      CREATE TABLE IF NOT EXISTS gaz (periode TEXT PRIMARY KEY, chauffage REAL, ecs REAL) WITHOUT ROWID;
     `);
   }
 
@@ -149,6 +157,23 @@ export class Base {
     const series: Record<string, Point[]> = {};
     for (const l of lignes) (series[l.grandeur] ??= []).push([l.t, l.moy, l.mn, l.mx]);
     return { sujet, debut, fin, pas, source, series };
+  }
+
+  // ---- gaz (CON-03) : kWh par jour (« AAAA-MM-JJ ») ou par mois (« AAAA-MM »), gardés sans limite (quelques Ko par an).
+  // Une grandeur absente ne remplace pas celle déjà notée.
+  noterGaz(periode: string, v: Partial<ConsoGaz>) {
+    if (!/^\d{4}-\d{2}(-\d{2})?$/.test(periode)) throw new Error(`période de gaz invalide : ${periode}`);
+    this.db.prepare(`INSERT INTO gaz (periode, chauffage, ecs) VALUES (?, ?, ?) ON CONFLICT (periode) DO UPDATE SET
+      chauffage = coalesce(excluded.chauffage, chauffage), ecs = coalesce(excluded.ecs, ecs)`).run(periode, v.chauffage ?? null, v.ecs ?? null);
+  }
+
+  gaz(): Gaz {
+    const lignes = this.db.prepare("SELECT periode, chauffage, ecs FROM gaz ORDER BY periode").all() as
+      { periode: string; chauffage: number | null; ecs: number | null }[];
+    return {
+      jours: lignes.filter((l) => l.periode.length === 10).map(({ periode, ...v }) => ({ jour: periode, ...v })),
+      mois: lignes.filter((l) => l.periode.length === 7).map(({ periode, ...v }) => ({ mois: periode, ...v })),
+    };
   }
 
   // ---- journal (DON-03) : écrit tout de suite, les événements sont rares.

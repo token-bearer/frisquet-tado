@@ -41,6 +41,11 @@ pio device monitor -e heltec_v3_usb            # journal série
   (`deploiement/pi/mosquitto.acl`) : seul le compte `ofv` écrit sous `frisquet/`, l'application (`frisquet`) est en lecture
   seule ; testé : écriture de l'app refusée (« Not authorized »), compte inconnu refusé.
 - Portail : `http://frisquet-ofv.local/` (`192.168.0.145`, mot de passe `OFV_PORTAL_PASS`), journaux radio dans « Logs ».
+- **Gaz mois par mois** (CON-03) : pas publié en MQTT, seulement dans `GET /api/dashboard` du portail (`boiler.monthlyConsumption`
+  et `previousYearConsumption` : `heating` et `hotWater`, 12 valeurs en kWh, janvier → décembre). L'app s'y connecte toutes
+  les heures (`POST /login`, champ `password`, cookie `ofv_session` de 12 h ; le portail garde 4 sessions, 5 échecs = 30 s de
+  blocage). `year` et `month` valent `null` si OFV a lu avant d'être à l'heure : l'app prend alors l'année locale. Vérifié le
+  2026-12-04 : la somme des mois 2026 (3980 kWh de chauffage) égale `consommationAnnuelleChauffage`.
 - Mesures chaudière (ECS, corps de chauffe, fumées, pression, puissances, consommation gaz, temp. extérieure) : **uniquement via le
   module Connect** (`Connect.cpp`, lectures `0x79E0`/`0x79F2`/`0x7A18`…), actif (émet, association « Partenaire > Ajouter > Connect »
   sur la chaudière, id `0x7E`) ou passif (écoute d'une vraie box Connect — absente ici). Le satellite n'échange que le bloc `A029` ;

@@ -87,6 +87,11 @@ export interface Chaudiere {
   maj: number | null;
 }
 
+// Consommation de gaz estimée par la chaudière (Connect, CON-03), en kWh : par jour (« veille » publiée en MQTT, gardée
+// par l'app) et par mois (année en cours et précédente, lues dans le portail d'OFV). Pas de détail par heure.
+export interface ConsoGaz { chauffage: number | null; ecs: number | null }
+export interface Gaz { jours: ({ jour: string } & ConsoGaz)[]; mois: ({ mois: string } & ConsoGaz)[] }
+
 export interface Etat {
   heure: number;
   mode: Mode;

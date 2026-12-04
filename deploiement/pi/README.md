@@ -60,6 +60,10 @@ le compte MQTT `ofv` du Heltec (identifiants dans `~/frisquet/ofv-mqtt.txt`, à 
 `frisquet.local`, résolu par mDNS), l'ACL du broker (`mosquitto.acl` : seul `ofv` écrit sous
 `frisquet/`, car `z1/ecrasementConsigne/set` déclenche l'émission), et remplace l'autostart du bureau par le kiosk.
 
+Gaz mois par mois (Connect) : ajouter à la main dans `~/frisquet/app/.env` l'adresse et le mot de passe du portail OFV
+(`OFV_PORTAIL_URL=http://frisquet-ofv.local`, `OFV_PORTAIL_MDP='…'`, celui de `OFV_PORTAL_PASS`), puis relancer l'app.
+Sans eux, seuls les jours (veille publiée en MQTT) sont gardés.
+
 ## 3. Mettre à jour
 
 ```bash

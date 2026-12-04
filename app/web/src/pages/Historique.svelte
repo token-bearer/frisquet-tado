@@ -1,11 +1,12 @@
 <script lang="ts">
   // Page Historique (PG-02, maquette specifications/maquettes/historique.html) : périodes et navigation dans le temps,
-  // courbe du sujet choisi avec lecture au doigt et statistiques, carte Gaz (Connect, P2), sujets en tuiles en bas.
+  // courbe du sujet choisi avec lecture au doigt et statistiques, carte Gaz (lib/CarteGaz.svelte, CON-03), sujets en tuiles en bas.
   import { untrack } from "svelte";
   import type { Etat, Historique, Point } from "../../../commun/types.ts";
   import { lireHistorique } from "../lib/connexion.svelte.ts";
   import { fr } from "../lib/format.ts";
   import { temps } from "../lib/meteo.ts";
+  import CarteGaz from "../lib/CarteGaz.svelte";
 
   let { etat: e, maintenant, paysage = false }: { etat: Etat; maintenant: number; paysage?: boolean } = $props();
 
@@ -252,10 +253,7 @@
       </div>
     </section>
 
-    <section class="carte">
-      <header><h2>Gaz</h2><span class="info">{e?.chaudiere.gazHierChauffage == null ? "Frisquet Connect inactif" : "à venir"}</span></header>
-      <p class="inactif">{e?.chaudiere.gazHierChauffage == null ? "Consommation de gaz : disponible avec l'émulation Frisquet Connect." : `Hier : ${e.chaudiere.gazHierChauffage} kWh de chauffage, ${e.chaudiere.gazHierECS ?? "—"} kWh d'eau chaude (estimation de la chaudière). Graphe par jour et par mois à venir.`}</p>
-    </section>
+    <CarteGaz {periode} {decal} {maintenant} connect={e.chaudiere.gazHierChauffage !== null || e.chaudiere.temperatureECS !== null} />
   </div>
 
   <div class="sujets">
@@ -314,7 +312,6 @@
   .stats span { font-size: 12px; color: var(--muted); }
   .stats b { font-size: 19px; }
   .stats b small { font-size: 13px; color: var(--muted); font-weight: 400; margin-left: 2px; }
-  .inactif { margin: 0; font-size: 14px; color: var(--dim); line-height: 1.45; }
 
   /* sujets en tuiles : pièces défilantes à gauche, chaudière et météo fixes à droite */
   .sujets { flex: 0 0 auto; display: flex; align-items: stretch; gap: 10px; padding-bottom: 14px; }

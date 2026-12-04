@@ -96,7 +96,7 @@ du Pi après `ssh -6 … -L 18080:localhost:8080 -N pi@frisquet.local`, vue comm
   republication 5 min (OFV-05), correctif OFV de repli après 30 min sans message (GF-04, OFV-06), procédure de secours (EXP-07).
 - ✅ Frisquet Connect émulé (CON-01 à 04, avancé de P2, 2026-12-04) : antenne branchée, OFV en « Connect virtuel » associé à la
   chaudière ; tuiles Gaz hier (kWh), Eau chaude, Départ, Pression à l'Accueil, carte Connect au Diagnostic, départ et pression
-  historisés. Reste : graphe du gaz par jour et par mois (Historique).
+  historisés ; gaz par jour (veille MQTT) et par mois (portail OFV, `OFV_PORTAIL_MDP` dans `app/.env`) dans l'Historique.
 - **P3** : sonde extérieure émulée (EXT-03), export CSV, publication MQTT pour la domotique.
 - Hypothèses radio ouvertes et historique des captures : [docs/protocole-frisquet.md](docs/protocole-frisquet.md).
 

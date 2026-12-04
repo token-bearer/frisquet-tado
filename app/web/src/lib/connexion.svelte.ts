@@ -1,5 +1,5 @@
 // État temps réel : WebSocket /ws (reconnexion automatique) + actions par l'API REST.
-import type { Etat, Evenement, Historique, Mode, Systeme } from "../../../commun/types.ts";
+import type { Etat, Evenement, Gaz, Historique, Mode, Systeme } from "../../../commun/types.ts";
 
 export const connexion = $state<{ etat: Etat | null; en_ligne: boolean }>({ etat: null, en_ligne: false });
 
@@ -83,6 +83,7 @@ const lire = async <T,>(url: string): Promise<T | null> => {
   }
 };
 export const lireSysteme = () => lire<Systeme>("/api/systeme");
+export const lireGaz = () => lire<Gaz>("/api/gaz");   // CON-03
 export const lireJournal = (q: Record<string, string>) => lire<Evenement[]>(`/api/journal?${new URLSearchParams(q)}`);
 
 // Réglages et pièces (PG-03) : renvoient le message d'erreur du serveur, ou null si tout va bien.

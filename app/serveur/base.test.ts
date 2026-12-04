@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { Base, echantillonner, HEURE, JOUR, MIN } from "./base.ts";
+import { Base, echantillonner, HEURE, JOUR, jourLocal, MIN } from "./base.ts";
 import { Magasin } from "./magasin.ts";
 import { REGLAGES_DEFAUT } from "./reglages.ts";
 import type { Evenement, Historique } from "../commun/types.ts";
@@ -92,4 +92,31 @@ test("Lecture : période invalide ou trop de points refusées", () => {
   const b = new Base(":memory:");
   assert.ok("erreur" in b.lire("a", H, H, MIN, H));
   assert.ok("erreur" in b.lire("a", H - 30 * JOUR, H, MIN, H));
+});
+
+test("CON-03 : gaz par jour et par mois — une grandeur absente garde la valeur notée, période invalide refusée", () => {
+  const b = new Base(":memory:");
+  b.noterGaz("2026-12-03", { chauffage: 44 });
+  b.noterGaz("2026-12-03", { ecs: 7 });
+  b.noterGaz("2026-12", { chauffage: 120, ecs: 20 });
+  b.noterGaz("2026-12", { chauffage: 164 });
+  b.noterGaz("2025-11", { chauffage: 300, ecs: 40 });
+  assert.deepEqual(b.gaz(), {
+    jours: [{ jour: "2026-12-03", chauffage: 44, ecs: 7 }],
+    mois: [{ mois: "2025-11", chauffage: 300, ecs: 40 }, { mois: "2026-12", chauffage: 164, ecs: 20 }],
+  });
+  assert.throws(() => b.noterGaz("2026-12-03'; DROP", { chauffage: 1 }));
+  b.fermer();
+});
+
+test("CON-03 : jour local de la veille, juste au passage à l'heure d'été", () => {
+  const avant = process.env.TZ;
+  process.env.TZ = "Europe/Paris";
+  try {
+    assert.equal(jourLocal(new Date(2026, 2, 30, 0, 5).getTime(), -1), "2026-03-29");   // lendemain d'un jour de 23 h
+    assert.equal(jourLocal(new Date(2026, 9, 26, 0, 5).getTime(), -1), "2026-10-25");   // lendemain d'un jour de 25 h
+    assert.equal(jourLocal(new Date(2027, 0, 1, 9).getTime(), -1), "2026-12-31");
+  } finally {
+    if (avant === undefined) delete process.env.TZ; else process.env.TZ = avant;
+  }
 });

@@ -38,7 +38,12 @@ const valeur = (brut: string) => {
   return brut.trim() !== "" && Number.isFinite(n) ? n : brut;
 };
 
-export function demarrerOfv(magasin: Magasin, url: string, base: string, ecriture: boolean) {
+// Consommation de la veille (CON-03) : relue par OFV toutes les heures, publiée à chaque lecture. Seuls les messages en
+// direct comptent (pas l'état retenu par le broker, d'âge inconnu) : la veille est alors le jour d'avant la réception.
+const GAZ_VEILLE: Record<string, "chauffage" | "ecs"> = { "chaudiere/consommationChauffage": "chauffage", "chaudiere/consommationECS": "ecs" };
+export type NoterGazVeille = (grandeur: "chauffage" | "ecs", kWh: number, recu: number) => void;
+
+export function demarrerOfv(magasin: Magasin, url: string, base: string, ecriture: boolean, gazVeille?: NoterGazVeille) {
   const affiche = urlSansMdp(url);
   const client = mqtt.connect(url, { clientId: `frisquet-app-${process.pid}`, reconnectPeriod: 5_000 });
   magasin.attendreSujetsOfv(Object.keys(SUJETS).filter((s) => !NON_ATTENDUS.has(s)));   // OFV-01 : « jamais » tant qu'un sujet attendu n'est pas reçu
@@ -58,12 +63,14 @@ export function demarrerOfv(magasin: Magasin, url: string, base: string, ecritur
   });
   client.on("error", (e) => console.warn(`[ofv] ${e.message}`));
 
-  client.on("message", (sujet, charge) => {
+  client.on("message", (sujet, charge, paquet) => {
     const rel = sujet.slice(base.length + 1), texte = charge.toString();
     if (rel.endsWith("/set")) return;                 // commandes vers OFV, pas un état
     magasin.majSujetOfv(rel, texte);
     const cle = SUJETS[rel];
     if (cle) magasin.majChaudiere({ [cle]: valeur(texte) } as Partial<Chaudiere>);
+    const v = valeur(texte);
+    if (gazVeille && GAZ_VEILLE[rel] && !paquet.retain && typeof v === "number" && v >= 0) gazVeille(GAZ_VEILLE[rel], v, Date.now());
   });
 
   magasin.on("virtuelle", (v: PieceVirtuelle) => {

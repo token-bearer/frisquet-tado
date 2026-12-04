@@ -9,7 +9,7 @@ import { MODES, type Categorie, type Gravite, type Mode } from "../commun/types.
 import { config } from "./config.ts";
 import { Magasin, type Evenement } from "./magasin.ts";
 import { BORNES, charger, enregistrer, REGLAGES_DEFAUT } from "./reglages.ts";
-import { Base, echantillonner, MIN } from "./base.ts";
+import { Base, echantillonner, jourLocal, MIN } from "./base.ts";
 import { creerSysteme } from "./systeme.ts";
 import { creerEcran } from "./ecran.ts";
 import { ecrireSurCle, lireCle, lireSurCle } from "./usb.ts";
@@ -20,6 +20,7 @@ import { demarrerOfv, urlSansMdp } from "./ofv.ts";
 import { demarrerSimulationPieces, simulerChaudiere } from "./sources/simulation.ts";
 import { demarrerMatter } from "./sources/matter.ts";
 import { demarrerMeteo } from "./sources/meteo.ts";
+import { demarrerPortailOfv } from "./sources/portail-ofv.ts";
 
 const FICHIER_REGLAGES = path.join(config.donnees, "reglages.json");
 const persiste = charger(FICHIER_REGLAGES);
@@ -48,8 +49,15 @@ const matter = config.sourcePieces === "matter" ? await demarrerMatter(magasin, 
 if (config.sourcePieces !== "matter") demarrerSimulationPieces(magasin);
 demarrerMeteo(magasin);
 
-if (config.mqttUrl) demarrerOfv(magasin, config.mqttUrl, config.ofvBase, config.ofvEcriture);
+// Gaz (CON-03) : veille publiée en MQTT (par jour), mois lus dans le portail d'OFV.
+const noterGaz = (periode: string, v: Parameters<Base["noterGaz"]>[1]) => {
+  try { base.noterGaz(periode, v); } catch (err) { console.error("[base]", err); }
+};
+if (config.mqttUrl) demarrerOfv(magasin, config.mqttUrl, config.ofvBase, config.ofvEcriture,
+  (grandeur, kWh, recu) => noterGaz(jourLocal(recu, -1), { [grandeur]: kWh }));
 else simulerChaudiere(magasin);
+if (config.ofvPortailUrl && config.ofvPortailMdp)
+  demarrerPortailOfv(magasin, config.ofvPortailUrl, config.ofvPortailMdp, (mois) => mois.forEach(({ periode, ...v }) => noterGaz(periode, v)));
 
 setInterval(() => magasin.recalculer(), 15_000);   // pièces muettes, garde-fou et fin de boost même sans nouvelle mesure
 
@@ -271,6 +279,9 @@ app.get<{ Querystring: Record<string, string> }>("/api/historique", async (req, 
   const r = base.lire(q.sujet, debut, fin, q.pas ? Number(q.pas) : 15 * MIN, maintenant);
   return "erreur" in r ? rep.code(400).send(r) : r;
 });
+
+// Gaz par jour et par mois, en kWh (CON-03) : quelques centaines de lignes au plus, filtrées par l'interface.
+app.get("/api/gaz", async () => base.gaz());
 
 // Journal (DON-03), du plus récent au plus ancien : categorie=a,b gravite=alerte avant=<id> limite=200.
 app.get<{ Querystring: Record<string, string> }>("/api/journal", async (req) => {

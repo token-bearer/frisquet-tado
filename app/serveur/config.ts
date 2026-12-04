@@ -16,6 +16,9 @@ export const config = {
   mqttUrl: env.MQTT_URL || "",
   ofvBase: env.OFV_BASE || "frisquet",
   ofvEcriture: env.OFV_ECRITURE === "1",
+  // Portail d'OFV, pour les consommations de gaz par mois (CON-03) ; vide = pas de lecture
+  ofvPortailUrl: env.OFV_PORTAIL_URL || "",
+  ofvPortailMdp: env.OFV_PORTAIL_MDP || "",
   // Données : réglages JSON (et, au lot 2, base SQLite et journal). Sur le Pi : microSD ou SSD (DON-08).
   donnees: path.resolve(RACINE, env.DOSSIER_DONNEES || "donnees"),
 };

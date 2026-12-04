@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { lireNoeud, type NoeudMatter } from "./sources/matter.ts";
 import { demarrerMeteo, lireReponse, PERIMEE_MS, urlOpenMeteo } from "./sources/meteo.ts";
+import { lireMois } from "./sources/portail-ofv.ts";
 import { Magasin, type Evenement } from "./magasin.ts";
 import { appliquerReglages, REGLAGES_DEFAUT } from "./reglages.ts";
 import type { Reglages } from "../commun/types.ts";
@@ -111,4 +112,30 @@ test("OFV-01 : sujets attendus « jamais » reçus, puis valeur et heure ; sujet
     { sujet: "z1/mode", attendu: true, valeur: "auto", maj: T },
     { sujet: "radio/rssi", attendu: false, valeur: "-71", maj: T },
   ]);
+});
+
+test("CON-03 : mois de gaz lus dans le tableau de bord du portail OFV", () => {
+  const zero = Array(12).fill(0);
+  const dash = { boiler: {
+    monthlyConsumption: { year: 2026, month: 3, heating: [900, 700, 120, ...zero.slice(3)], hotWater: [80, 70, 15, ...zero.slice(3)] },
+    previousYearConsumption: { year: 2025, month: 12, heating: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12], hotWater: zero },
+  } };
+  const m = lireMois(dash);
+  assert.deepEqual(m.slice(0, 3), [
+    { periode: "2026-01", chauffage: 900, ecs: 80 }, { periode: "2026-02", chauffage: 700, ecs: 70 }, { periode: "2026-03", chauffage: 120, ecs: 15 },
+  ]);
+  assert.equal(m.length, 3 + 12);   // mois à venir de l'année en cours ignorés
+  assert.deepEqual(m.at(-1), { periode: "2025-12", chauffage: 12, ecs: 0 });
+  const vide = { boiler: { previousYearConsumption: { year: 2025, heating: [0, 0, 5, ...zero.slice(3)], hotWater: [0, 0, 1, ...zero.slice(3)] } } };
+  assert.deepEqual(lireMois(vide).map((x) => x.periode), ["2025-03"]);   // mois tout à zéro ignorés
+  assert.deepEqual(lireMois({ boiler: { monthlyConsumption: null, previousYearConsumption: null } }), []);
+  // lue avant la mise à l'heure d'OFV : année et mois locaux, rien le 1er janvier
+  const sansDate = { boiler: { monthlyConsumption: { year: null, month: null, heating: [10, 20, 30, ...zero.slice(3)], hotWater: zero },
+    previousYearConsumption: { year: null, month: null, heating: Array(12).fill(5), hotWater: zero } } };
+  const m2 = lireMois(sansDate, new Date(2026, 1, 15).getTime());
+  assert.deepEqual(m2.slice(0, 2).map((x) => [x.periode, x.chauffage]), [["2026-01", 10], ["2026-02", 20]]);
+  assert.equal(m2.length, 2 + 12);
+  assert.equal(m2.at(-1)!.periode, "2025-12");
+  assert.deepEqual(lireMois(sansDate, new Date(2027, 0, 1, 10).getTime()), []);
+  assert.deepEqual(lireMois(null), []);
 });
