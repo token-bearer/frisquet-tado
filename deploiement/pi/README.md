@@ -72,7 +72,8 @@ deploiement/pi/deployer.sh            # SSH_OPTS=-6 pour forcer l'IPv6 ; PI=pi@<
 
 ## Points notés à l'installation
 
-- **Écran** : Touch Display 2 détecté sans `dtoverlay` (DSI-2), en portrait natif.
+- **Écran** : Touch Display 2 détecté sans `dtoverlay` (DSI-2), en portrait natif ; retourné à 180° dans le boîtier par
+  `kiosk.sh` (`wlr-randr`, variable `ROTATION`), le tactile suit grâce à `mapToOutput="DSI-2"` dans `rc.xml`.
 - **Tactile** : Raspberry Pi OS émule une souris (`mouseEmulation="yes"` dans `~/.config/labwc/rc.xml`), ce qui bloque
   le défilement au doigt dans Chromium ; l'installeur le passe à `no`. L'outil « Écran » du bureau peut le réécrire.
 - **Mise à jour de l'interface** : après un déploiement, la page se recharge d'elle-même à la reconnexion si le script
