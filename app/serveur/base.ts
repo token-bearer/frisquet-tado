@@ -55,6 +55,10 @@ export function echantillonner(e: Etat, maintenant = e.heure): Ligne[] {
   if (frais("chaudiere/etatChaudiere") && c.etat !== null && c.etat !== "Inconnu")
     add("chaudiere", "chauffeReelle", c.etat === "Chauffage" || c.etat === "Fonctionnement" ? 1 : 0);
   if (frais("chaudiere/puissanceInstantaneeChauffage")) add("chaudiere", "puissance", c.puissanceChauffage);   // kW
+  // Condensation : fumées sous ~55 °C = la chaudière condense ; consigne de départ = ce que la régulation demande.
+  // OFV publie parfois 0,00 brûleur allumé (lecture absente, hypothèse) : écarté, des fumées à 0 °C n'existent pas ici.
+  if (frais("chaudiere/temperatureFumees") && c.fumees !== null && c.fumees > 0) add("chaudiere", "fumees", c.fumees);
+  if (frais("z1/temperatureConsigneDepart")) add("chaudiere", "consigneDepart", c.consigneDepartZ1);
   // Pièces retenues muettes (REG-05) : 0 = toutes à jour ; sans pièce retenue, pas de point.
   const retenues = e.pieces.filter((p) => !p.exclue);
   if (retenues.length) add("chaudiere", "muettes", retenues.filter((p) => p.muette).length);

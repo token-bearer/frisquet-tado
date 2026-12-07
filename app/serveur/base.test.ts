@@ -132,6 +132,13 @@ test("Fin de P1 : chauffe réelle d'après l'état OFV frais, puissance, pièces
   m.majSujetOfv("chaudiere/puissanceInstantaneeChauffage", "1.00"); m.majChaudiere({ puissanceChauffage: 1 });
   assert.equal(val("chauffeReelle"), 1);
   assert.equal(val("puissance"), 1);
+  assert.equal(val("fumees"), undefined);                        // fumées et consigne de départ : seulement si reçues
+  m.majSujetOfv("chaudiere/temperatureFumees", "51.2"); m.majChaudiere({ fumees: 51.2 });
+  m.majSujetOfv("z1/temperatureConsigneDepart", "41.9"); m.majChaudiere({ consigneDepartZ1: 41.9 });
+  assert.equal(val("fumees"), 51.2);
+  assert.equal(val("consigneDepart"), 41.9);
+  m.majSujetOfv("chaudiere/temperatureFumees", "0.00"); m.majChaudiere({ fumees: 0 });
+  assert.equal(val("fumees"), undefined);                        // 0,00 publié brûleur allumé : lecture absente
   m.majSujetOfv("chaudiere/etatChaudiere", "Chauffage ECS"); m.majChaudiere({ etat: "Chauffage ECS" });
   assert.equal(val("chauffeReelle"), 0);                         // relance eau chaude : pas de chauffe de la zone
   m.majChaudiere({ etat: "Inconnu" });
@@ -141,6 +148,8 @@ test("Fin de P1 : chauffe réelle d'après l'état OFV frais, puissance, pièces
   t = H + 16 * MIN;                                               // OFV muet depuis plus de 15 min : état périmé
   assert.equal(val("chauffeReelle"), undefined);
   assert.equal(val("puissance"), undefined);
+  assert.equal(val("fumees"), undefined);
+  assert.equal(val("consigneDepart"), undefined);
 });
 
 test("Fin de P1 : continuité par jour local, créneaux de 15 min, accord et série", () => {
