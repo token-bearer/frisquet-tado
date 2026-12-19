@@ -4,9 +4,13 @@
 // on lit le cache local toutes les 5 s. Une mesure n'est datée « maintenant » que si le nœud est connecté
 // (abonnement actif = données à jour) : sinon la pièce devient muette au bout du délai réglé (REG-05).
 import type { ServerNode as Controleur } from "@matter/main";
+import { rmSync, statSync } from "node:fs";
+import { uptime } from "node:os";
+import { join } from "node:path";
 import type { Magasin } from "../magasin.ts";
 import type { Piece } from "../../commun/types.ts";
 
+const ID_CONTROLEUR = "frisquet-controleur";      // sous-dossier du stockage
 const LECTURE_MS = 5_000;
 const RAFRAICHIR_MS = 60_000;   // renvoie la mesure même inchangée, pour qu'une pièce stable ne passe pas muette
 
@@ -46,16 +50,33 @@ export function lireNoeud(n: NoeudMatter): Omit<Piece, "maj"> | null {
   return { id: n.id, nom: label || `tado ${n.id}`, temperature, consigne, humidite, pile, serie };
 }
 
+// Verrou du stockage (matter.lock + matter.pid) laissé par une coupure de courant : matter.js ne le juge périmé que si
+// le PID noté n'existe plus, or après redémarrage ce PID peut être repris par un autre processus (vu le 2026-12-16 :
+// « node store unavailable », plus aucune pièce). Un verrou plus ancien que le démarrage de la machine est forcément
+// périmé : on le retire. Un seul processus utilise ce stockage (service systemd).
+export function retirerVerrouPerime(dossier: string, demarrageMachine: number): boolean {
+  const verrou = join(dossier, "matter.lock");
+  try {
+    if (statSync(verrou).mtimeMs >= demarrageMachine) return false;
+  } catch {
+    return false;                                  // pas de verrou
+  }
+  for (const f of ["matter.lock", "matter.pid"]) rmSync(join(dossier, f), { force: true });
+  return true;
+}
+
 export async function demarrerMatter(magasin: Magasin, stockage: string) {
   process.env.MATTER_PATH_ROOT ??= stockage;      // lu à l'import de matter.js
   process.env.MATTER_LOG_LEVEL ??= "warn";
   let controleur: Controleur;
   try {
+    if (retirerVerrouPerime(join(process.env.MATTER_PATH_ROOT ?? stockage, ID_CONTROLEUR), Date.now() - uptime() * 1000))
+      magasin.noter({ categorie: "lien", gravite: "warn", titre: "Matter : verrou périmé retiré", detail: "laissé par un arrêt brutal (coupure de courant)" });
     const { ServerNode } = await import("@matter/main");
     // options du contrôleur (comme l'outil) : non couvertes par le typage de ServerNode.create
     const creer = ServerNode.create.bind(ServerNode) as unknown as (o: object) => Promise<Controleur>;
     controleur = await creer({
-      id: "frisquet-controleur",
+      id: ID_CONTROLEUR,
       commissioning: { enabled: false },
       controller: { adminFabricLabel: "frisquet" },
     });

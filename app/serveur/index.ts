@@ -46,6 +46,9 @@ try {
 } catch { /* rien à noter */ }
 
 const matter = config.sourcePieces === "matter" ? await demarrerMatter(magasin, config.matterStockage) : null;
+const sansMatter = config.sourcePieces === "matter"
+  ? "le contrôleur Matter n'a pas démarré (voir le Journal), relancer la passerelle"
+  : "source des pièces en simulation (SOURCE_PIECES=matter pour appairer)";
 if (config.sourcePieces !== "matter") demarrerSimulationPieces(magasin);
 demarrerMeteo(magasin);
 
@@ -245,7 +248,7 @@ app.post("/api/reglages/defaut", { preHandler: proteger }, async (req) => {
 
 // CFG-05 : appairer un tado X (code d'appairage manuel à 11 chiffres) ou retirer un nœud. Source Matter seulement.
 app.post<{ Body: { code: string } }>("/api/matter/appairage", { preHandler: proteger }, async (req, rep) => {
-  if (!matter) return rep.code(409).send({ erreur: "source des pièces en simulation (SOURCE_PIECES=matter pour appairer)" });
+  if (!matter) return rep.code(409).send({ erreur: sansMatter });
   const code = String(req.body?.code ?? "").replace(/[-\s]/g, "");
   if (!/^\d{11}$/.test(code)) return rep.code(400).send({ erreur: "code d'appairage à 11 chiffres attendu" });
   try {
@@ -256,7 +259,7 @@ app.post<{ Body: { code: string } }>("/api/matter/appairage", { preHandler: prot
   }
 });
 app.delete<{ Params: { id: string } }>("/api/pieces/:id", { preHandler: proteger }, async (req, rep) => {
-  if (!matter) return rep.code(409).send({ erreur: "source des pièces en simulation" });
+  if (!matter) return rep.code(409).send({ erreur: sansMatter });
   try {
     await matter.retirer(req.params.id, origine(req.ip));
     return magasin.instantane();

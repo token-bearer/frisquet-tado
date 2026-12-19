@@ -1,6 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { lireNoeud, type NoeudMatter } from "./sources/matter.ts";
+import { lireNoeud, retirerVerrouPerime, type NoeudMatter } from "./sources/matter.ts";
+import { existsSync, mkdtempSync, utimesSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { demarrerMeteo, lireReponse, PERIMEE_MS, urlOpenMeteo } from "./sources/meteo.ts";
 import { lireMois } from "./sources/portail-ofv.ts";
 import { Magasin, type Evenement } from "./magasin.ts";
@@ -138,4 +141,16 @@ test("CON-03 : mois de gaz lus dans le tableau de bord du portail OFV", () => {
   assert.equal(m2.at(-1)!.periode, "2025-12");
   assert.deepEqual(lireMois(sansDate, new Date(2027, 0, 1, 10).getTime()), []);
   assert.deepEqual(lireMois(null), []);
+});
+
+test("Matter : verrou du stockage antérieur au démarrage de la machine retiré, verrou récent gardé", () => {
+  const d = mkdtempSync(join(tmpdir(), "verrou-"));
+  assert.equal(retirerVerrouPerime(d, Date.now()), false);                    // pas de verrou
+  writeFileSync(join(d, "matter.lock"), ""); writeFileSync(join(d, "matter.pid"), "1559 abc");
+  const avant = new Date(Date.now() - 3600_000);
+  utimesSync(join(d, "matter.lock"), avant, avant);
+  assert.equal(retirerVerrouPerime(d, Date.now() - 7200_000), false);         // posé après le démarrage : gardé
+  assert.ok(existsSync(join(d, "matter.lock")));
+  assert.equal(retirerVerrouPerime(d, Date.now() - 60_000), true);            // posé avant le démarrage : périmé
+  assert.ok(!existsSync(join(d, "matter.lock")) && !existsSync(join(d, "matter.pid")));
 });
